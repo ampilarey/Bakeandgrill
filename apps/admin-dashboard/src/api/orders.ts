@@ -113,7 +113,13 @@ export async function fetchOrders(params?: {
   if (params?.active_only) qs.set('active_only', '1');
   if (params?.user_id)     qs.set('user_id', String(params.user_id));
   if (params?.device_id)   qs.set('device_id', String(params.device_id));
-  return req(`/orders?${qs}`);
+  // The server answers with Laravel's paginator, whose page counts sit beside `data`, not under
+  // `meta`: read as `meta` alone, every list had one page and no Next (owner, 2026-11-28).
+  const res = await req<OrdersResponse & { current_page?: number; last_page?: number; total?: number }>(`/orders?${qs}`);
+  if (!res.meta && typeof res.last_page === 'number') {
+    res.meta = { current_page: res.current_page ?? 1, last_page: res.last_page, total: res.total ?? res.data?.length ?? 0 };
+  }
+  return res;
 }
 
 export async function fetchOrder(id: number, signal?: AbortSignal): Promise<{ order: Order }> {

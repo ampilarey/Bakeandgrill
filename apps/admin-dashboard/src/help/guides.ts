@@ -845,6 +845,7 @@ export const GUIDES: Guide[] = [
       'The order shows its items, payments and a timeline: when it was rung up, sent to the kitchen, ready, paid and collected.',
     ],
     notes: [
+      'The line above the list says how many orders match; Prev and Next are under the list.',
       'Export CSV saves the list you are looking at.',
     ],
     words: 'search order receipt lookup history timeline date older amount pdf',

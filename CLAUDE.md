@@ -2121,7 +2121,11 @@ server takes either. The row gained the days (Today, Yesterday, Last 7 days, All
 that is not an amount filters nothing). The order's pop-up hid Copy link and Send receipt SMS whenever the order had no
 customer's phone, which is exactly the order this is for: the block now shows on every order not cancelled, with
 Download PDF (the receipt page's PDF, its window opened inside the tap), Copy invoice / receipt link, and a number box
-(`order-receipt-phone`: the customer's unless one is typed) that Send receipt SMS goes to. `ReceiptsAllTillsTest`, `OrdersPage.test.tsx`.
+(`order-receipt-phone`: the customer's unless one is typed) that Send receipt SMS goes to. The list never had a Next
+(same day: "only 100 seen, no next"): `GET /api/orders` answers with Laravel's paginator, whose `last_page` and `total`
+sit beside `data`, while every screen read `meta`; `fetchOrders()` now builds `meta` from them, which also puts the
+dashboard's open-orders count right past one page, and the page says "640 orders · page 2 of 7". From 768px the filter
+row is a wrapping row again (`.mobile-filters-body` lost its `display: flex` to a `revert-layer`). `ReceiptsAllTillsTest`, `OrdersPage.test.tsx`.
 
 ## Date presets end with All
 

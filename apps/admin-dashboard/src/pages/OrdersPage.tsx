@@ -1032,6 +1032,7 @@ export function OrdersPage() {
   };
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalOrders, setTotalOrders] = useState<number | null>(null);
   const [perPage, setPerPage] = useState(25);
   const [sortKey, setSortKey] = useState<SortKey>('created_at');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -1135,6 +1136,7 @@ export function OrdersPage() {
       });
       setOrders(res.data ?? []);
       setTotalPages(res.meta?.last_page ?? 1);
+      setTotalOrders(res.meta?.total ?? null);
     } catch (e) {
       // Don't silently leave an empty list — the inline error banner
       // tells the user what went wrong (network, 401, 500) instead of
@@ -1291,6 +1293,12 @@ export function OrdersPage() {
         </label>
         </div>
       </details>
+
+      {totalOrders !== null && orders.length > 0 && (
+        <p data-testid="orders-count" style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+          {totalOrders} {totalOrders === 1 ? 'order' : 'orders'}{totalPages > 1 ? ` · page ${page} of ${totalPages}` : ''}
+        </p>
+      )}
 
       {loading && orders.length === 0 ? (
         <Spinner />
