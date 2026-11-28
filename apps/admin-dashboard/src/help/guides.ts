@@ -837,14 +837,17 @@ export const GUIDES: Guide[] = [
     title: 'Find an order and see what happened to it',
     steps: [
       'Open Orders.',
-      'Tap "Search & filters" and narrow by order number, customer, phone, type, status, cashier or station.',
+      'On a phone tap "Search & filters"; on a computer the filters are already above the list.',
+      'Pick the day: Today, Yesterday, Last 7 days, All, or type From and To dates.',
+      'Narrow by order number, name, phone, type, status, cashier or station.',
+      'No name or number on the order? Type the bill\'s amount in the Amount box: 419 finds every order from 419.00 to 419.99.',
       'Tap View on the order.',
       'The order shows its items, payments and a timeline: when it was rung up, sent to the kitchen, ready, paid and collected.',
     ],
     notes: [
       'Export CSV saves the list you are looking at.',
     ],
-    words: 'search order receipt lookup history timeline',
+    words: 'search order receipt lookup history timeline date older amount pdf',
   },
   {
     id: 'orders-send-bill',
@@ -858,6 +861,8 @@ export const GUIDES: Guide[] = [
     ],
     notes: [
       '"Copy invoice / receipt link" copies the link so you can paste it into WhatsApp or Viber.',
+      'For a PDF, open the copied link and tap Download PDF, then send the file.',
+      'An order with no customer on it is found by its day and amount: see "Find an order and see what happened to it".',
     ],
     words: 'bill invoice receipt sms link pay online',
   },

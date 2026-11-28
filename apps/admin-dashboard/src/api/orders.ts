@@ -85,6 +85,10 @@ export async function fetchOrders(params?: {
   page?: number;
   per_page?: number;
   date?: string;
+  date_from?: string;
+  date_to?: string;
+  /** The bill's amount: "419" is 419.00 to 419.99, "419.50" exactly. */
+  amount?: string;
   search?: string;
   /** Surface cooking-but-unpaid orders (phone-call pickup tickets
    *  the customer hasn't paid for yet). Manager view for chasing
@@ -101,7 +105,10 @@ export async function fetchOrders(params?: {
   if (params?.page)        qs.set('page', String(params.page));
   if (params?.per_page)    qs.set('per_page', String(params.per_page));
   if (params?.date)        qs.set('date', params.date);
-  if (params?.search)      qs.set('search', params.search);
+  if (params?.date_from)   qs.set('date_from', params.date_from);
+  if (params?.date_to)     qs.set('date_to', params.date_to);
+  if (params?.amount)      qs.set('amount', params.amount);
+  if (params?.search)      qs.set('q', params.search);
   if (params?.unpaid_only) qs.set('unpaid_only', '1');
   if (params?.active_only) qs.set('active_only', '1');
   if (params?.user_id)     qs.set('user_id', String(params.user_id));

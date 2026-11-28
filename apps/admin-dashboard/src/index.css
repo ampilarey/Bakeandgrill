@@ -650,6 +650,12 @@ table td[colspan] > div:only-child { position: sticky; left: 0; max-width: calc(
 .mobile-filters > summary::after { content: '▾'; color: var(--color-text-muted); font-size: 12px; }
 .mobile-filters[open] > summary::after { transform: rotate(180deg); }
 .mobile-filters-body { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
+/* Orders: which days. Chips and the two date boxes wrap; on a phone each date box takes half. */
+.orders-days { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.orders-day-chip { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--color-border); background: var(--color-surface); color: var(--color-text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.orders-day-chip[aria-pressed="true"] { background: var(--color-tone-rust-bg); border-color: var(--color-tone-rust-border); color: var(--color-tone-rust-text); }
+.mobile-filters-body .orders-day-box { display: flex; align-items: center; gap: 6px; width: auto; flex: 1 1 140px; min-width: 0; font-size: 13px; color: var(--color-text-secondary); }
+.orders-day-box input { flex: 1 1 auto; min-width: 0; }
 /* Each filter takes the panel's width on a phone; from 768px its own size, which
    the page passes as --w / --min-w / --max-w / --flex (OrdersPage). */
 .mobile-filters-body input[type="search"], .mobile-filters-body select, .mobile-filters-body label { width: 100%; max-width: none; min-width: 0; flex: none; }

@@ -2109,6 +2109,18 @@ stage over `TicketTimes::MAX_MINUTES` (12 h) is a ticket closed long after and i
 counted. A new stamp on an order goes into `OrderTimeline` (and `stamps()` if a stage reads it).
 `TicketTimesTest`, `TicketTimeline.test.tsx`, `TicketTimesReport.test.tsx`.
 
+## Finding an order by its day and amount
+
+Owner, 2026-11-28 (a customer asked for a bill from another day, with no name or number on the order: "there is no
+search button, and I don't see older day orders"). Monitor → Orders hid its whole filter row on a computer: the fold
+(`details.mobile-filters`) was closed and its summary is hidden from 768px, so nothing showed; it is now open whenever
+the page is not the phone layout (`open={!isMobile || filtersOpen}`), and a new page using that fold does the same. The
+search box sent `search` while `GET /api/orders` read `q` alone, so it found nothing: the admin sends `q` and the
+server takes either. The row gained the days (Today, Yesterday, Last 7 days, All, and From / To, sent as `date_from` /
+`date_to`; All is the start, every day) and Amount (`amount`: "419" is 419.00 to 419.99, "419.50" exactly; anything
+that is not an amount filters nothing). The PDF is the receipt page's Download PDF, reached by Copy invoice / receipt
+link on the order. `ReceiptsAllTillsTest`, `OrdersPage.test.tsx`.
+
 ## Date presets end with All
 
 Owner, 2026-11-08 ("today, yesterday, … all"). Every row of date chips (Repayments, Check payments,

@@ -24,6 +24,7 @@ import { RecordCard, RecordCardList } from '../components/RecordCard';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { downloadCSV } from '../utils/csvExport';
 import { inputFont } from '../utils/cssVars';
+import { today, daysAgo } from '../utils/dateHelpers';
 
 const REFUNDABLE_STATUSES = new Set([
   // `pending` = paid online / collect-tomorrow waiting for kitchen — still refundable.
@@ -1002,6 +1003,18 @@ export function OrdersPage() {
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  // Which days, and the bill's amount (owner, 2026-11-28: a customer asked for a bill from another
+  // day, with no name or number on the order). Empty dates are every day.
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [amount, setAmount] = useState('');
+  const [debouncedAmount, setDebouncedAmount] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const setDays = (from: string, to: string) => { setDateFrom(from); setDateTo(to); setPage(1); };
+  const dayPreset = !dateFrom && !dateTo ? 'all'
+    : dateFrom === today() && dateTo === today() ? 'today'
+      : dateFrom === daysAgo(1) && dateTo === daysAgo(1) ? 'yesterday'
+        : dateFrom === daysAgo(6) && dateTo === today() ? 'week' : '';
   const [quickActing, setQuickActing] = useState<number | null>(null);
   const [smsBusy, setSmsBusy] = useState<number | null>(null);
   const [rowToast, setRowToast] = useState<{ id: number; msg: string } | null>(null);
@@ -1045,6 +1058,10 @@ export function OrdersPage() {
     const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 400);
     return () => clearTimeout(t);
   }, [search]);
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedAmount(amount.trim()); setPage(1); }, 400);
+    return () => clearTimeout(t);
+  }, [amount]);
 
   const handleSort = (key: SortKey) => {
     if (key === sortKey) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -1075,6 +1092,9 @@ export function OrdersPage() {
         page,
         per_page: perPage,
         search: debouncedSearch || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        amount: debouncedAmount || undefined,
         unpaid_only: unpaidOnly || undefined,
         user_id: cashierFilter ? Number(cashierFilter) : undefined,
         device_id: deviceFilter ? Number(deviceFilter) : undefined,
@@ -1092,7 +1112,7 @@ export function OrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, typeFilter, page, perPage, debouncedSearch, unpaidOnly, cashierFilter, deviceFilter]);
+  }, [statusFilter, typeFilter, page, perPage, debouncedSearch, unpaidOnly, cashierFilter, deviceFilter, dateFrom, dateTo, debouncedAmount]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -1135,14 +1155,61 @@ export function OrdersPage() {
       <TableStateBar error={error} onRetry={load} />
 
       {/* Filters — collapsible on mobile */}
-      <details className="mobile-filters">
+      {/* On a computer the summary is hidden, so the fold has to be open or nothing shows
+          (owner, 2026-11-28: "there is no search button"). */}
+      <details
+        className="mobile-filters"
+        open={!isMobile || filtersOpen}
+        onToggle={(e) => { if (isMobile) setFiltersOpen((e.currentTarget as HTMLDetailsElement).open); }}
+      >
         <summary>Search &amp; filters</summary>
         <div className="mobile-filters-body">
+        <div className="orders-days" data-testid="orders-days">
+          {([
+            ['today', 'Today', today(), today()],
+            ['yesterday', 'Yesterday', daysAgo(1), daysAgo(1)],
+            ['week', 'Last 7 days', daysAgo(6), today()],
+            ['all', 'All', '', ''],
+          ] as const).map(([key, label, from, to]) => (
+            <button
+              key={key}
+              type="button"
+              className="orders-day-chip"
+              aria-pressed={dayPreset === key}
+              data-testid={`orders-days-${key}`}
+              onClick={() => setDays(from, to)}
+            >
+              {label}
+            </button>
+          ))}
+          <label className="orders-day-box">
+            From
+            <input type="date" value={dateFrom} max={dateTo || undefined} aria-label="From date" data-testid="orders-date-from"
+              onChange={(e) => setDays(e.target.value, dateTo)}
+              style={inputFont({ padding: '6px 10px', border: '1.5px solid var(--color-border)', borderRadius: 10, fontSize: 13, fontFamily: 'inherit', background: 'var(--color-surface)', color: 'var(--color-text)' })} />
+          </label>
+          <label className="orders-day-box">
+            To
+            <input type="date" value={dateTo} min={dateFrom || undefined} aria-label="To date" data-testid="orders-date-to"
+              onChange={(e) => setDays(dateFrom, e.target.value)}
+              style={inputFont({ padding: '6px 10px', border: '1.5px solid var(--color-border)', borderRadius: 10, fontSize: 13, fontFamily: 'inherit', background: 'var(--color-surface)', color: 'var(--color-text)' })} />
+          </label>
+        </div>
+        <input
+          type="search"
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="Amount, e.g. 419"
+          aria-label="Bill amount"
+          data-testid="orders-amount"
+          style={inputFont({ '--flex': '0 1 150px', '--min-w': '130px', '--max-w': '170px', padding: '7px 12px', border: '1.5px solid var(--color-border)', borderRadius: 10, fontSize: 13, fontFamily: 'inherit', background: 'var(--color-surface)', color: 'var(--color-text)', outline: 'none' })}
+        />
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search order # or customer…"
+          placeholder="Order #, name or phone…"
           style={inputFont({ '--flex': '1 1 200px', '--min-w': '180px', '--max-w': '280px', padding: '7px 12px', border: '1.5px solid var(--color-border)', borderRadius: 10, fontSize: 13, fontFamily: 'inherit', background: 'var(--color-surface)', color: 'var(--color-text)', outline: 'none' })}
         />
         <Select value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }} options={STATUS_OPTIONS} style={{ '--w': '160px' }} />

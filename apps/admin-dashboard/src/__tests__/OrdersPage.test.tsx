@@ -46,6 +46,8 @@ vi.mock('../api', () => ({
   assignDeliveryDriver: vi.fn(),
 }));
 
+const lastAsk = () => { const c = vi.mocked(fetchOrders).mock.calls; return c[c.length - 1]?.[0]; };
+
 describe('OrdersPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -70,6 +72,27 @@ describe('OrdersPage', () => {
     await screen.findByText('#ORD-42');
     fireEvent.click(screen.getByRole('button', { name: /View/i }));
     expect(await screen.findByRole('button', { name: /Resume Order/i })).toBeTruthy();
+  });
+
+  it('shows the filters on a computer and asks by day and by amount', async () => {
+    renderWithRouter(<OrdersPage />);
+    await screen.findByText('#ORD-42');
+    const fold = screen.getByTestId('orders-days').closest('details') as HTMLDetailsElement;
+    expect(fold.open).toBe(true);
+
+    fireEvent.click(screen.getByTestId('orders-days-yesterday'));
+    await waitFor(() => {
+      const last = lastAsk();
+      expect(last?.date_from).toBeTruthy();
+      expect(last?.date_from).toBe(last?.date_to);
+    });
+    expect(screen.getByTestId('orders-days-yesterday').getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.change(screen.getByTestId('orders-amount'), { target: { value: '419' } });
+    await waitFor(() => expect(lastAsk()?.amount).toBe('419'), { timeout: 2000 });
+
+    fireEvent.click(screen.getByTestId('orders-days-all'));
+    await waitFor(() => expect(lastAsk()?.date_from).toBeUndefined());
   });
 
   it('shows row quick Resume for held orders', async () => {

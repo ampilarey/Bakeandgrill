@@ -243,8 +243,20 @@ class OrderCreationController extends Controller
         }
 
         // Receipt search: order number, ticket name, customer phone, customer name.
-        if ($request->filled('q')) {
-            $q = trim((string) $request->input('q'));
+        // The amount on the bill, for finding an order with no name or number on it (owner, 2026-11-28):
+        // "419" is every order from 419.00 to 419.99, "419.50" that amount exactly.
+        $amount = str_replace([',', ' '], '', trim((string) $request->input('amount', '')));
+        if ($amount !== '' && preg_match('/^\d{1,7}(\.\d{1,2})?$/', $amount) === 1) {
+            $value = (float) $amount;
+            str_contains($amount, '.')
+                ? $query->whereBetween('total', [$value - 0.005, $value + 0.005])
+                : $query->where('total', '>=', $value)->where('total', '<', $value + 1);
+        }
+
+        // Admin sent `search` for years while this read `q` alone, so its search box found nothing.
+        $needle = $request->filled('q') ? $request->input('q') : $request->input('search');
+        if (is_string($needle) && trim($needle) !== '') {
+            $q = trim($needle);
             $query->where(function ($w) use ($q) {
                 $w->where('order_number', 'like', "%{$q}%")
                     ->orWhere('ticket_name', 'like', "%{$q}%")

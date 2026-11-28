@@ -75,6 +75,25 @@ class ReceiptsAllTillsTest extends TestCase
         $this->assertSame('Back till', $row['device']['name'], 'and its till');
     }
 
+    public function test_an_order_is_found_by_its_amount_and_by_what_admin_types_in_search(): void
+    {
+        // Owner, 2026-11-28: a customer asked for a bill from another day; no name or number was on it.
+        Sanctum::actingAs($this->makeManager(['phone' => '+9607770013']), ['staff']);
+        Order::where('order_number', 'H-PAID')->update(['total' => 419.00]);
+        Order::where('order_number', 'A-PAID')->update(['total' => 419.50]);
+        Order::where('order_number', 'H-LIVE')->update(['total' => 1419.00]);
+        Order::where('order_number', 'A-CANCELLED')->update(['total' => 41.90]);
+
+        $this->assertSame(['A-PAID', 'H-PAID'], $this->numbers(['amount' => '419']), 'a whole number is that many rufiyaa and any laari');
+        $this->assertSame(['A-PAID'], $this->numbers(['amount' => '419.50']), 'with laari it is that amount exactly');
+        $this->assertSame(['H-LIVE'], $this->numbers(['amount' => '1,419']));
+        $this->assertCount(4, $this->numbers(['amount' => 'abc']), 'something that is not an amount filters nothing');
+
+        $this->assertSame(['H-PAID'], $this->numbers(['search' => 'H-PAID']), "Admin's search box sends search");
+        $this->assertSame(['H-PAID'], $this->numbers(['q' => 'H-PAID']), 'the till sends q');
+        $this->assertSame(['A-PAID'], $this->numbers(['amount' => '419', 'date_from' => now()->toDateString(), 'date_to' => now()->toDateString(), 'user_id' => $this->aisha->id]));
+    }
+
     public function test_a_cashier_sees_only_their_open_shift_and_cannot_use_the_filters_endpoint(): void
     {
         // Owner, 2026-10-03: "if the shift is closed he should not see the
