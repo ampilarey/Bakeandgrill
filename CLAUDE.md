@@ -2118,8 +2118,10 @@ the page is not the phone layout (`open={!isMobile || filtersOpen}`), and a new 
 search box sent `search` while `GET /api/orders` read `q` alone, so it found nothing: the admin sends `q` and the
 server takes either. The row gained the days (Today, Yesterday, Last 7 days, All, and From / To, sent as `date_from` /
 `date_to`; All is the start, every day) and Amount (`amount`: "419" is 419.00 to 419.99, "419.50" exactly; anything
-that is not an amount filters nothing). The PDF is the receipt page's Download PDF, reached by Copy invoice / receipt
-link on the order. `ReceiptsAllTillsTest`, `OrdersPage.test.tsx`.
+that is not an amount filters nothing). The order's pop-up hid Copy link and Send receipt SMS whenever the order had no
+customer's phone, which is exactly the order this is for: the block now shows on every order not cancelled, with
+Download PDF (the receipt page's PDF, its window opened inside the tap), Copy invoice / receipt link, and a number box
+(`order-receipt-phone`: the customer's unless one is typed) that Send receipt SMS goes to. `ReceiptsAllTillsTest`, `OrdersPage.test.tsx`.
 
 ## Date presets end with All
 

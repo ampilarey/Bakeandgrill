@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { MessageSquare, Ban, Banknote, Bike, Car, ChefHat, Copy, Link2, Pause, Play, Receipt, RefreshCw, StickyNote, Undo2, X, Check } from 'lucide-react';
+import { MessageSquare, Download, Ban, Banknote, Bike, Car, ChefHat, Copy, Link2, Pause, Play, Receipt, RefreshCw, StickyNote, Undo2, X, Check } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSse } from '../hooks/useSse';
 import {
@@ -216,7 +216,24 @@ function OrderDrawer({ orderId, onClose, onOrderUpdated }: {
     }
   };
 
-  const phone = order?.customer?.phone ?? order?.customer_phone ?? '';
+  // The number a receipt goes to: the customer's, or one typed here for an order rung up with no
+  // customer on it (owner, 2026-11-28: "there is no pdf download option or add contact and send bill").
+  const [typedPhone, setTypedPhone] = useState('');
+  const phone = typedPhone.trim() || (order?.customer?.phone ?? order?.customer_phone ?? '');
+
+  const handleDownloadPdf = () => {
+    if (!order) return;
+    // Opened inside the tap, then pointed at the file: a phone blocks a window opened after a wait.
+    const tab = window.open('', '_blank');
+    setCopyLinkBusy(true); setActionErr('');
+    getReceiptLinkForOrder(order.id)
+      .then(({ link }) => {
+        const pdf = `${link.replace(/\/+$/, '')}/pdf`;
+        if (tab) tab.location.href = pdf; else window.location.href = pdf;
+      })
+      .catch((e) => { tab?.close(); setActionErr((e as Error).message); })
+      .finally(() => setCopyLinkBusy(false));
+  };
 
   const handleCopyReceiptLink = async () => {
     if (!order) return;
@@ -590,8 +607,13 @@ function OrderDrawer({ orderId, onClose, onOrderUpdated }: {
               </div>
             )}
 
-            {phone && order.status !== 'cancelled' && (canReceipts || canInvoice) && (
-              <div className="order-drawer-actions" style={{ marginBottom: 16, gridTemplateColumns: '1fr' }}>
+            {order.status !== 'cancelled' && (canReceipts || canInvoice) && (
+              <div className="order-drawer-actions" data-testid="order-receipt-actions" style={{ marginBottom: 16, gridTemplateColumns: '1fr' }}>
+                {canReceipts && (
+                <Btn small variant="secondary" disabled={copyLinkBusy} onClick={handleDownloadPdf}>
+                  <InlineIcon icon={Download} />Download PDF
+                </Btn>
+                )}
                 {canReceipts && (
                 <Btn
                   small
@@ -602,12 +624,24 @@ function OrderDrawer({ orderId, onClose, onOrderUpdated }: {
                   {copyLinkBusy ? '…' : <><InlineIcon icon={Copy} />Copy invoice / receipt link</>}
                 </Btn>
                 )}
+                <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+                  {order.customer?.phone ?? order.customer_phone ? 'Send to another number (optional)' : 'Send to this number'}
+                  <input
+                    type="tel"
+                    value={typedPhone}
+                    onChange={(e) => setTypedPhone(e.target.value)}
+                    placeholder={(order.customer?.phone ?? order.customer_phone) || '7XXXXXX'}
+                    aria-label="Receipt phone"
+                    data-testid="order-receipt-phone"
+                    style={inputFont({ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--color-border)', fontSize: 13, fontFamily: 'inherit', background: 'var(--color-surface)', color: 'var(--color-text)' })}
+                  />
+                </label>
                 {canReceipts && ['paid', 'completed', 'refunded', 'delivered'].includes(order.status) ? (
-                  <Btn small variant="secondary" disabled={receiptBusy} onClick={() => void handleSendReceiptSms()}>
+                  <Btn small variant="secondary" disabled={receiptBusy || !phone} onClick={() => void handleSendReceiptSms()}>
                     {receiptBusy ? '…' : <><InlineIcon icon={MessageSquare} />Send receipt SMS</>}
                   </Btn>
                 ) : canInvoice ? (
-                  <Btn small variant="secondary" disabled={receiptBusy} onClick={() => void handleSendInvoiceSms()}>
+                  <Btn small variant="secondary" disabled={receiptBusy || !phone} onClick={() => void handleSendInvoiceSms()}>
                     {receiptBusy ? '…' : <><InlineIcon icon={MessageSquare} />Send invoice SMS</>}
                   </Btn>
                 ) : null}

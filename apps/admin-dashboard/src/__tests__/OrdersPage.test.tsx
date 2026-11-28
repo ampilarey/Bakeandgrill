@@ -21,7 +21,7 @@ vi.mock('../hooks/useSse', () => ({
 
 vi.mock('../hooks/usePermissions', () => ({
   useCurrentUserPermissions: () => ({
-    can: (slug?: string) => slug === 'pos.hold_resume' || slug === 'orders.manage' || slug === 'orders.view',
+    can: (slug?: string) => slug === 'orders.receipts' || slug === 'pos.hold_resume' || slug === 'orders.manage' || slug === 'orders.view',
     user: null,
     loading: false,
   }),
@@ -93,6 +93,21 @@ describe('OrdersPage', () => {
 
     fireEvent.click(screen.getByTestId('orders-days-all'));
     await waitFor(() => expect(lastAsk()?.date_from).toBeUndefined());
+  });
+
+  it('offers the PDF, the link and a number to send to on an order with no customer', async () => {
+    const { getReceiptLinkForOrder } = await import('../api');
+    vi.mocked(getReceiptLinkForOrder).mockResolvedValue({ link: 'https://shop.test/receipts/abc' });
+    const tab = { location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    renderWithRouter(<OrdersPage />);
+    await screen.findByText('#ORD-42');
+    fireEvent.click(screen.getByRole('button', { name: /View/i }));
+    await screen.findByTestId('order-receipt-actions');
+    expect(screen.getByTestId('order-receipt-phone')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Download PDF/i }));
+    await waitFor(() => expect(tab.location.href).toBe('https://shop.test/receipts/abc/pdf'));
+    open.mockRestore();
   });
 
   it('shows row quick Resume for held orders', async () => {

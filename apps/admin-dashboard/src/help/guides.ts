@@ -856,12 +856,11 @@ export const GUIDES: Guide[] = [
     steps: [
       'Open Orders and tap View on the order.',
       'For an unpaid order tap Send Bill, or Send Pay Link so they can pay by card.',
-      'For a paid order tap "Send receipt SMS".',
-      'Check the phone number and send.',
+      'Tap Download PDF to open the receipt as a PDF you can save and send yourself.',
+      'To text it, type the number under "Send to this number" (an order with a customer already has theirs) and tap "Send receipt SMS".',
     ],
     notes: [
       '"Copy invoice / receipt link" copies the link so you can paste it into WhatsApp or Viber.',
-      'For a PDF, open the copied link and tap Download PDF, then send the file.',
       'An order with no customer on it is found by its day and amount: see "Find an order and see what happened to it".',
     ],
     words: 'bill invoice receipt sms link pay online',
