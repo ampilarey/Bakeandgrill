@@ -65,6 +65,8 @@ class PosMenuController extends Controller
             // The row of Popular now / Goes with above the menu; Admin → Settings →
             // Ordering turns it off (owner, 2026-10-11: "Add a switch so admin can on/off").
             'suggestion_strip' => filter_var(SiteSetting::get('pos_suggestion_strip_enabled', '1'), FILTER_VALIDATE_BOOLEAN),
+            // Pay first (owner, 2026-11-29): a till pickup or delivery is saved, not fired, until it is paid.
+            'pay_first' => \App\Domains\Orders\Support\PayFirst::enabled() && !\App\Domains\Orders\Support\PayFirst::mayOverride($user),
         ];
     }
 }

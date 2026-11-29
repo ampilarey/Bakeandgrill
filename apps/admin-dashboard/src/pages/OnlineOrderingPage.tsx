@@ -174,6 +174,9 @@ export default function OnlineOrderingPage() {
   // The till's Popular now / Goes with row (owner, 2026-10-11). On unless set off.
   const [posSuggestionsOn, setPosSuggestionsOn] = useState(true);
   const [posSuggestionsSaving, setPosSuggestionsSaving] = useState(false);
+  // Pay first for a till pickup or delivery (owner, 2026-11-29).
+  const [payFirstOn, setPayFirstOn] = useState(true);
+  const [payFirstSaving, setPayFirstSaving] = useState(false);
   // The order app's "~N min wait" pill (owner, 2026-10-12). Off unless set on.
   const [waitTimeOn, setWaitTimeOn] = useState(false);
   const [waitTimeSaving, setWaitTimeSaving] = useState(false);
@@ -261,6 +264,8 @@ export default function OnlineOrderingPage() {
       setCateringQuoteMinHours(byKey('catering_quote_min_hours_before_event') ?? '24');
       const suggestions = byKey('pos_suggestion_strip_enabled');
       setPosSuggestionsOn(suggestions === undefined || suggestions === '1' || suggestions === 'true');
+      const payFirst = byKey('pos_pay_first_enabled');
+      setPayFirstOn(payFirst === undefined || payFirst === '1' || payFirst === 'true');
       const waitTime = byKey('order_app_wait_time_enabled');
       setWaitTimeOn(waitTime === '1' || waitTime === 'true');
       const guest = byKey('guest_checkout_enabled');
@@ -284,6 +289,20 @@ export default function OnlineOrderingPage() {
       showToast('Failed to save till suggestions.', 'err');
     } finally {
       setPosSuggestionsSaving(false);
+    }
+  };
+
+  const togglePayFirst = async () => {
+    const next = !payFirstOn;
+    setPayFirstSaving(true);
+    try {
+      await updateSiteSettings({ pos_pay_first_enabled: next ? '1' : '0' });
+      setPayFirstOn(next);
+      showToast(next ? 'Pay first is on.' : 'Pay first is off.');
+    } catch {
+      showToast('Failed to save pay first.', 'err');
+    } finally {
+      setPayFirstSaving(false);
     }
   };
 
@@ -964,6 +983,17 @@ export default function OnlineOrderingPage() {
           helpOn="A row above the menu shows what sells most at this hour, then what usually goes with the item just added."
           helpOff="No suggestions row on the till."
           onToggle={() => void togglePosSuggestions()}
+        />
+      </div>
+      <div className="oc-card" style={S.card} data-testid="pos-pay-first-card">
+        <MasterSwitchRow
+          on={payFirstOn}
+          toggling={payFirstSaving || !siteSettingsLoaded}
+          titleOn="Pay first for pickup and delivery is ON"
+          titleOff="Pay first for pickup and delivery is OFF"
+          helpOn="A pickup or delivery rung up at the till goes to the kitchen once it is paid. Someone allowed (Roles and permissions: Send an unpaid pickup or delivery to the kitchen) may send it unpaid with a reason, and the owner is told."
+          helpOff="Anyone may send an unpaid pickup or delivery to the kitchen."
+          onToggle={() => void togglePayFirst()}
         />
       </div>
       </>)}

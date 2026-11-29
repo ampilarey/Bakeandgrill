@@ -426,6 +426,24 @@ export function TicketRow({
                 {t.payment_status === "partial" ? "Partial" : "Unpaid"}
               </span>
             )}
+            {t.pay_first && (
+              <span
+                data-testid="ticket-pay-first"
+                title="A pickup or delivery goes to the kitchen once it is paid"
+                style={{ ...badgeBase, color: palette.warnDark, background: "#FFF7ED", borderColor: "#FDBA74" }}
+              >
+                Kitchen once paid
+              </span>
+            )}
+            {Number(t.customer?.no_show_count ?? 0) > 0 && (
+              <span
+                data-testid="ticket-no-shows"
+                title="Orders this customer did not come for"
+                style={{ ...badgeBase, color: palette.dangerDark, background: palette.dangerBg, borderColor: palette.dangerBorder }}
+              >
+                {Number(t.customer?.no_show_count) === 1 ? "1 no-show" : `${Number(t.customer?.no_show_count)} no-shows`}
+              </span>
+            )}
             {t.table?.name ? (
               <span
                 title={t.table.location ? `Table ${t.table.name} · ${t.table.location}` : `Table ${t.table.name}`}

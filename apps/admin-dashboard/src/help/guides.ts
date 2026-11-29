@@ -1446,6 +1446,26 @@ export const GUIDES: Guide[] = [
     words: 'device pos till kitchen screen approve printer print queue',
   },
   {
+    id: 'pay-first',
+    page: '/settings',
+    title: 'Stop a pickup or delivery being cooked before it is paid',
+    open: { to: '/settings/ordering', label: 'Open Ordering settings' },
+    steps: [
+      'Open Settings → Ordering → Features and find the Till part.',
+      'Keep "Pay first for pickup and delivery" ON. It is on unless you switch it off.',
+      'On the till, a pickup or delivery ticket is then saved and goes to the kitchen once it is paid: by Charge, or by the pay link the customer gets.',
+      'For a customer you trust, an owner or manager taps Fire to kitchen, types why, and taps "Send to kitchen unpaid". The owner gets a Telegram message.',
+      'When a customer does not come, cancel the ticket on the till and tick "Customer did not come".',
+    ],
+    notes: [
+      'Dine-in and takeaway are not held back: the customer is at the counter.',
+      'Who may send an order unpaid is the permission "Send an unpaid pickup or delivery to the kitchen" in Roles & permissions.',
+      'The pay link text and the bill tell the customer the order is confirmed once payment is done. From the bill they can cancel, with a reason, while the kitchen has not started.',
+      'A no-show is kept on the customer: the till shows "1 no-show" on their next ticket, and food already made is added to the waste report.',
+    ],
+    words: 'unpaid pickup delivery kitchen fire pay first no show did not come waste cancel customer',
+  },
+  {
     id: 'pause-ordering',
     page: '/system-health',
     title: 'Pause online ordering or delivery for a while',

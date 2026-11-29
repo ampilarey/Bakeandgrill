@@ -2,10 +2,15 @@ import { palette, radius, space, btnPrimary, btnSecondary, inputField, type } fr
 import { ticketDisplayTotal, type OpenTicket } from "../../utils/openTicketUtils";
 import { ConfirmDialogShell } from "./ConfirmDialogShell";
 
+/** The reason a no-show is filed under; the server counts it on the customer. */
+export const NO_SHOW_REASON = "Customer did not come";
+
 export function VoidConfirmModal({
   ticket,
   reason,
   busy,
+  noShow = false,
+  onNoShowChange,
   onReasonChange,
   onCancel,
   onConfirm,
@@ -13,6 +18,9 @@ export function VoidConfirmModal({
   ticket: OpenTicket;
   reason: string;
   busy: boolean;
+  /** The customer did not come (owner, 2026-11-29): kept on the customer, and food already made is written down as waste. */
+  noShow?: boolean;
+  onNoShowChange?: (v: boolean) => void;
   onReasonChange: (v: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
@@ -52,6 +60,27 @@ export function VoidConfirmModal({
           <li>Stay on record with your name + reason in the audit log</li>
         </ul>
       </div>
+
+      {onNoShowChange && (
+        <button
+          type="button"
+          aria-pressed={noShow}
+          data-testid="void-no-show"
+          onClick={() => onNoShowChange(!noShow)}
+          disabled={busy}
+          style={{
+            textAlign: "left", padding: "10px 12px", borderRadius: radius.m, cursor: "pointer",
+            border: noShow ? `2px solid ${palette.dangerDark}` : "1px solid #CBD5E1",
+            background: noShow ? "#FEF2F2" : "#fff", color: palette.panelInk,
+            fontSize: type.bodySm.fontSize, lineHeight: 1.35, fontFamily: "inherit",
+          }}
+        >
+          <strong>{noShow ? "✓ " : ""}Customer did not come</strong>
+          <span style={{ display: "block", color: palette.panelMuted, marginTop: 2 }}>
+            Kept on the customer. Food already made is written down as waste.
+          </span>
+        </button>
+      )}
 
       <div>
         <label

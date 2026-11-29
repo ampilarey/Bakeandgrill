@@ -1555,6 +1555,39 @@ receipt page and PDF ("Your number") carry it. In-use table tiles are dark grey 
 ticket's name, and the sheet re-reads the tables as it opens. `NumberStandsTest`,
 `OrderTypeSheet.test.tsx`, `SaveTicketModal.test.tsx`, `tableLabels.test.ts`.
 
+## Pay first: a till pickup or delivery is cooked once it is paid
+
+Owner, 2026-11-29 (a MVR 700 pickup rung up at the till was fired, "customer didn't pay and didn't come. It was a
+waste"; then: "options to cancel orders when the invoice is received… if the items are not fired. But before canceling
+he must state a reason", and "in the sms and invoice state that order will be confirmed once payment is done").
+`App\Domains\Orders\Support\PayFirst`, one switch (`pos_pay_first_enabled`, on unless switched off; Settings → Ordering →
+Features → Till). It **covers** an order of type `online_pickup` or `delivery` that staff rang up (`user_id` set) and
+nobody has paid; such an order is **waiting** while it is unfired and not cooking. Dine-in and takeaway are never
+covered (the customer is at the counter), nor is an order placed in the order app (paid before the kitchen sees it).
+While waiting: `fireToKitchen` and `startCooking` answer 422 with `code: pay_first` and `can_override`
+(`PayFirst::refusal()`), the kitchen screen leaves it out (`KitchenBoard::holds`), and the orders list carries
+`pay_first` so the card says "Kitchen once paid". Paid, it reaches the kitchen as it always did (the paid status shows
+on the board, `DispatchKitchenPrintListener` prints on `OrderPaid`). **Someone allowed sends it unpaid with a reason**:
+the permission `pos.fire_unpaid` (owner and managers; never read a role name), `unpaid_reason` on the same two calls,
+kept as `orders.unpaid_fire_reason` / `unpaid_fired_by`, audited as `order.fired_unpaid`, and told to the owners by the
+Telegram-only row `owner_sent_unpaid` (`TelegramOwnerTools::sentUnpaid`, with the customer's earlier no-shows). On the
+till: `PayFirstModal` opens on the refusal (Send pay link; for someone allowed, a reason and Send to kitchen unpaid),
+`SaveTicketModal` saves a pickup or delivery without a Fire choice for someone who may not override (`payFirst` from the
+till tabs' `pay_first`), and a Save & Fire the server refuses is parked with a notice, never lost. `markReady` refuses an
+unpaid `online_pickup` only when the customer placed it: a till pickup sent unpaid for a regular can be marked ready
+(its card said "Online order is unpaid"), and `markPickedUp` still refuses to hand it over unpaid. **A no-show**
+(`App\Domains\Orders\Support\NoShow`): the cancel pop-up's "Customer did not come" sends `no_show` with the cancel;
+`orders.no_show`, `customers.no_show_count` (the till's card and the pop-up say "1 no-show"; both columns are hidden
+from customers and added for staff by hand), and food that had reached the kitchen is written to `waste_logs` at each
+dish's cost, stock not put back. **The customer cancels from the bill** (`POST /invoices/{token}/cancel`,
+`CustomerOrderCancellationService::cancellableFromInvoice()` / `cancelFromInvoice()`): a till ticket, unpaid, not fired
+and not cooking, with a reason of the customer's own (required; kept as "Customer cancelled: …"); the invoice goes to
+`cancelled`, the pay page refuses a cancelled order, and once the order is fired the page offers no cancel. **The
+customer is told**: `PayFirst::smsNote()` adds "Your order is confirmed once payment is done." (Dhivehi for a Dhivehi
+account) to the pay link and bill texts while the order waits, and the invoice and pay pages carry the same line
+(`data-awaiting-payment`). A new way to send an order to the kitchen asks `PayFirst::refusal()`; a new text about an
+unpaid order appends `smsNote()`. `PayFirstTest`, `PayFirstModal.test.tsx`, `SaveTicketModal.test.tsx`.
+
 ## Credit account and wallet: what the customer is told
 
 Owner, 2026-10-21 (credit and deposit audit): a sale on credit said only "Receipt for #…", a

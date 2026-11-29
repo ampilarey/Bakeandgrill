@@ -5,6 +5,7 @@ import {
   fetchActiveOrdersOnline,
   fetchActiveOrdersVenueWide,
   fireOrderToKitchen,
+  payFirstRefusal,
   markOrderPickedUp,
   markOrderReady,
   startOrderCooking,
@@ -153,15 +154,26 @@ export function useOpenTickets({ cartCustomerPhone, onOrderCancelled }: UseOpenT
     );
   }, []);
 
-  const executeFireToKitchen = useCallback(async (t: OpenTicket) => {
+  // Pay first (owner, 2026-11-29): the server refused to send an unpaid pickup or delivery to
+  // the kitchen. The pop-up offers the pay link and, for someone allowed, a reason to send it.
+  const [payFirst, setPayFirst] = useState<{ ticket: OpenTicket; action: "fire" | "start"; canOverride: boolean } | null>(null);
+
+  const executeFireToKitchen = useCallback(async (t: OpenTicket, unpaidReason?: string) => {
     setBusyId(t.id);
     setRowMsg(null);
     try {
-      await fireOrderToKitchen(t.id);
-      patchTicket(t.id, { status: "pending", fired_at: new Date().toISOString() });
-      setRowMsg({ id: t.id, kind: "ok", text: "Sent to kitchen." });
+      if (unpaidReason) await fireOrderToKitchen(t.id, unpaidReason);
+      else await fireOrderToKitchen(t.id);
+      patchTicket(t.id, { status: "pending", fired_at: new Date().toISOString(), pay_first: false });
+      setRowMsg({ id: t.id, kind: "ok", text: unpaidReason ? "Sent to kitchen unpaid. The owner is told." : "Sent to kitchen." });
+      setPayFirst(null);
     } catch (e) {
-      setRowMsg({ id: t.id, kind: "err", text: (e as Error).message || "Couldn't fire to kitchen" });
+      const refused = payFirstRefusal(e);
+      if (refused) {
+        setPayFirst({ ticket: t, action: "fire", canOverride: refused.canOverride });
+      } else {
+        setRowMsg({ id: t.id, kind: "err", text: (e as Error).message || "Couldn't fire to kitchen" });
+      }
     } finally {
       setBusyId(null);
     }
@@ -209,20 +221,41 @@ export function useOpenTickets({ cartCustomerPhone, onOrderCancelled }: UseOpenT
     setPhonePrompt({ ticket: t, phone: t.customer?.phone ?? cartCustomerPhone ?? "", purpose: "pay_link" });
   };
 
-  const handleStartCooking = async (t: OpenTicket) => {
+  const handleStartCooking = async (t: OpenTicket, unpaidReason?: string) => {
     setBusyId(t.id);
     setRowMsg(null);
     try {
-      const res = await startOrderCooking(t.id);
-      patchTicket(t.id, { status: res.order.status });
+      const res = unpaidReason ? await startOrderCooking(t.id, unpaidReason) : await startOrderCooking(t.id);
+      patchTicket(t.id, { status: res.order.status, pay_first: false });
       if (!res.unchanged) {
-        setRowMsg({ id: t.id, kind: "ok", text: "Cooking — sent to kitchen." });
+        setRowMsg({ id: t.id, kind: "ok", text: unpaidReason ? "Cooking, unpaid. The owner is told." : "Cooking — sent to kitchen." });
       }
+      setPayFirst(null);
     } catch (e) {
-      setRowMsg({ id: t.id, kind: "err", text: (e as Error).message || "Couldn't start cooking" });
+      const refused = payFirstRefusal(e);
+      if (refused) {
+        setPayFirst({ ticket: t, action: "start", canOverride: refused.canOverride });
+      } else {
+        setRowMsg({ id: t.id, kind: "err", text: (e as Error).message || "Couldn't start cooking" });
+      }
     } finally {
       setBusyId(null);
     }
+  };
+
+  const cancelPayFirst = () => setPayFirst(null);
+
+  const confirmPayFirstUnpaid = (reason: string) => {
+    if (!payFirst || reason.trim().length < 3) return;
+    if (payFirst.action === "fire") void executeFireToKitchen(payFirst.ticket, reason.trim());
+    else void handleStartCooking(payFirst.ticket, reason.trim());
+  };
+
+  const payLinkFromPayFirst = () => {
+    if (!payFirst) return;
+    const t = payFirst.ticket;
+    setPayFirst(null);
+    handleSendPayLink(t);
   };
 
   const handleMarkReady = (t: OpenTicket) => {
@@ -251,12 +284,12 @@ export function useOpenTickets({ cartCustomerPhone, onOrderCancelled }: UseOpenT
     }
   };
 
-  const confirmVoidTicket = async (t: OpenTicket, reason: string) => {
+  const confirmVoidTicket = async (t: OpenTicket, reason: string, noShow = false) => {
     const trimmed = reason.trim();
     if (trimmed.length === 0) return false;
 
     try {
-      await cancelOrder(t.id, trimmed);
+      await cancelOrder(t.id, trimmed, noShow);
       setTickets((curr) => curr.filter((row) => row.id !== t.id));
       setRowMsg({ id: t.id, kind: "ok", text: `Ticket voided — ${trimmed}` });
       onOrderCancelled?.(t.id);
@@ -579,6 +612,10 @@ export function useOpenTickets({ cartCustomerPhone, onOrderCancelled }: UseOpenT
     stageCounts,
     handleFireToKitchen,
     fireEarlyConfirm,
+    payFirst,
+    cancelPayFirst,
+    confirmPayFirstUnpaid,
+    payLinkFromPayFirst,
     cancelFireEarly,
     confirmFireEarly,
     handleSendPayLink,

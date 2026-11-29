@@ -572,6 +572,14 @@
         .doc-alert { padding: 0.625rem 0.75rem; border-radius: 10px; margin-bottom: 0.75rem; font-size: 0.9rem; }
         .doc-alert--success { background: var(--success-bg); color: var(--success-text); border: 1px solid #86efac; }
         .doc-alert--error { background: var(--danger-bg); color: var(--danger-text); border: 1px solid #fecaca; }
+        .doc-alert--info { background: #FFF4EC; color: #7A3208; border: 1px solid #F3C9A8; font-weight: 600; }
+        .doc-cancel { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .doc-cancel > summary { cursor: pointer; font-size: 0.9rem; font-weight: 700; color: var(--danger-text); }
+        .doc-cancel-form { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+        .doc-cancel-form p { margin: 0; font-size: 0.875rem; color: var(--muted); }
+        .doc-cancel-form label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+        .doc-cancel-form textarea { width: 100%; box-sizing: border-box; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: 1rem; }
+        .doc-btn-danger { background: var(--danger-text); border-color: var(--danger-text); color: #fff; cursor: pointer; }
         .doc-refund { color: var(--danger-text); font-weight: 700; }
         .doc-feedback { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
         .doc-feedback h3 { margin: 0 0 0.75rem; font-size: 1rem; }
@@ -656,7 +664,7 @@
           .doc-actions form { flex: 1 1 calc(50% - 0.35rem); }
         }
         @media print {
-            .doc-header, .doc-footer, .doc-header-links, .doc-actions, .doc-mistake-cta, .doc-feedback, .doc-alert { display: none !important; }
+            .doc-header, .doc-footer, .doc-header-links, .doc-actions, .doc-mistake-cta, .doc-feedback, .doc-alert, .doc-cancel { display: none !important; }
             body { background: #fff; }
             .doc-main { max-width: 100% !important; padding: 0; }
             .doc-card {

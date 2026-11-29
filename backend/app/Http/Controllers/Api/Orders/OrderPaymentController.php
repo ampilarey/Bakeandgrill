@@ -131,6 +131,8 @@ class OrderPaymentController extends Controller
                 $fallback,
                 $phone,
             );
+            // Pay first (owner, 2026-11-29): the customer is told the order starts once it is paid.
+            $message .= \App\Domains\Orders\Support\PayFirst::smsNote($order, $phone);
             app(SmsService::class)->send(new SmsMessage(
                 to: $phone,
                 message: $message,
@@ -338,6 +340,7 @@ class OrderPaymentController extends Controller
                 $fallback,
                 $phone,
             );
+            $message .= \App\Domains\Orders\Support\PayFirst::smsNote($order, $phone);
 
             // Debounce only (~45s): cashiers need to resend after edits or
             // a failed delivery. A 24h same-total lock looked like "SMS

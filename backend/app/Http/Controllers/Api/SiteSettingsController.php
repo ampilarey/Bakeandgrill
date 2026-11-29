@@ -82,6 +82,8 @@ class SiteSettingsController extends Controller
         // in Admin → Notifications (their audience) on 2026-10-10.
         // The till's suggestions row, Popular now and Goes with (owner, 2026-10-11).
         'pos_suggestion_strip_enabled',
+        // Pay first for a till pickup or delivery (owner, 2026-11-29).
+        'pos_pay_first_enabled',
         // The order app's "~N min wait" pill (owner, 2026-10-12: off until wanted).
         'order_app_wait_time_enabled',
         // Guest checkout without a code (owner, 2026-10-18; GuestNumbers).

@@ -310,6 +310,11 @@ Route::post('/invoices/{token}/pay', [InvoicePageController::class, 'pay'])
     ->withoutMiddleware([Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
     ->middleware('throttle:10,1')
     ->name('invoices.pay');
+// The customer cancels an unpaid order the kitchen has not started, from the bill (owner, 2026-11-29).
+Route::post('/invoices/{token}/cancel', [InvoicePageController::class, 'cancel'])
+    ->withoutMiddleware([Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->middleware('throttle:6,1')
+    ->name('invoices.cancel');
 
 // Money into the wallet by card from a staff-sent link, and the receipt once
 // paid (owner, 2026-10-21). Token-gated like an invoice. The session stays on

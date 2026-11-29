@@ -679,6 +679,29 @@ class TelegramOwnerTools
         $this->alert(self::TYPE_VOIDS, $html);
     }
 
+    public const TYPE_UNPAID = 'owner_sent_unpaid';
+
+    /** A till pickup or delivery sent to the kitchen before it was paid for (owner, 2026-11-29). */
+    public function sentUnpaid(int $orderId): void
+    {
+        if (!AlertSwitch::isOn(self::TYPE_UNPAID)) {
+            return;
+        }
+        $o = Order::query()->with(['items', 'customer:id,name,phone,no_show_count'])->find($orderId);
+        if ($o === null) {
+            return;
+        }
+        $by = $o->unpaid_fired_by ? User::query()->find((int) $o->unpaid_fired_by) : null;
+        $who = trim((string) ($o->customer?->name ?? $o->ticket_name ?? ''));
+        $times = (int) ($o->customer?->no_show_count ?? 0);
+        $html = '🍳 <b>Order ' . O::number($o) . ' sent to the kitchen unpaid</b>' . ($by ? ' by ' . T::e($by->name) : '') . "\n"
+            . T::e($this->c()->typeLabel((string) $o->type)) . ' · ' . T::mvr($o->total) . ' · ' . ($n = $o->items->whereNull('parent_order_item_id')->count()) . ($n === 1 ? ' item' : ' items')
+            . ($who !== '' ? "\nFor: " . T::e($who) . ($o->customer?->phone ? ' · ' . T::e((string) $o->customer->phone) : '') : '')
+            . ($times > 0 ? "\n⚠ Did not come " . $times . ($times === 1 ? ' time' : ' times') . ' before.' : '')
+            . (trim((string) $o->unpaid_fire_reason) !== '' ? "\nWhy: " . T::e((string) $o->unpaid_fire_reason) : '');
+        $this->alert(self::TYPE_UNPAID, $html);
+    }
+
     /** Cash taken out of a drawer (cash out / paid out), or a movement struck through. */
     public function cashMoved(int $movementId, bool $voided = false): void
     {

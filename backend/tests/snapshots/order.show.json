@@ -90,6 +90,8 @@
         "gift_to_name": null,
         "gift_to_phone": null,
         "gift_message": null,
+        "unpaid_fire_reason": null,
+        "no_show": false,
         "timeline": {
             "steps": [
                 {

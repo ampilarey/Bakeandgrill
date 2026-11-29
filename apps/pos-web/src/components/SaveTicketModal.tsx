@@ -58,6 +58,8 @@ type Props = {
    *
    * The cashier can override either default with the toggle.
    */
+  /** Pay first: a pickup or delivery ticket is saved, and the kitchen gets it once paid. */
+  payFirst?: boolean;
   onConfirm: (name: string, note: string | undefined, fireToKitchen: boolean) => Promise<void>;
   onCancel: () => void;
 };
@@ -90,6 +92,7 @@ export function SaveTicketModal({
   setOrderType,
   defaultName,
   tableAuto = false,
+  payFirst = false,
   onConfirm,
   onCancel,
 }: Props) {
@@ -120,9 +123,13 @@ export function SaveTicketModal({
   // and expects food cooking. Dine-in / Takeaway tickets default to
   // "Later" — those are usually parked because the cashier is
   // adding more items or waiting on something.
-  const [fireToKitchen, setFireToKitchen] = useState(
+  // Pay first (owner, 2026-11-29): this person's pickup and delivery tickets wait for
+  // payment, so they are saved and the kitchen gets them once paid.
+  const waitsForPayment = payFirst === true && (orderType === "Pickup" || orderType === "Delivery");
+  const [fireToKitchenPick, setFireToKitchen] = useState(
     orderType === "Pickup" || orderType === "Delivery",
   );
+  const fireToKitchen = fireToKitchenPick && !waitsForPayment;
 
   // Sticky seat from a previous ticket must not pre-fill another park
   // as "Table 1" when that seat is already owned by an open check.
@@ -289,7 +296,16 @@ export function SaveTicketModal({
             default to "Fire now" (phone call → cooking ASAP); other
             types default to "Later" (cashier is parking the cart
             for editing). Cashier can override either way. */}
-        <Field label="Send to kitchen?">
+        {waitsForPayment && (
+          <div data-testid="save-pay-first" style={{
+            padding: "10px 12px", borderRadius: 10, background: "#FFF7ED", border: "1px solid #FDBA74",
+            color: "#7C2D12", fontSize: 13, lineHeight: 1.4, marginBottom: 12,
+          }}>
+            <strong>Not paid yet.</strong> The ticket is saved and goes to the kitchen once it is paid.
+            Send the pay link from Active orders, or take the payment with Charge.
+          </div>
+        )}
+        {!waitsForPayment && <Field label="Send to kitchen?">
           <div style={{ display: "flex", gap: 8 }}>
             <button
               type="button"
@@ -336,7 +352,7 @@ export function SaveTicketModal({
               </div>
             </button>
           </div>
-        </Field>
+        </Field>}
 
         {err && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 8, background: "#FEE2E2", color: "#B91C1C", fontSize: 13 }}>{err}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 18 }}>

@@ -676,6 +676,11 @@ function OrderDrawer({ orderId, onClose, onOrderUpdated }: {
                 />
               )}
               {order.device?.name && <Row label="Station" value={order.device.name} />}
+              {order.unpaid_fire_reason && <Row label="Sent to kitchen unpaid" value={order.unpaid_fire_reason} />}
+              {order.no_show && <Row label="No-show" value="The customer did not come" />}
+              {Number(order.customer?.no_show_count ?? 0) > 0 && (
+                <Row label="Customer's no-shows" value={String(order.customer?.no_show_count)} />
+              )}
               {order.shift?.id && (
                 <Row
                   label="Shift"

@@ -54,7 +54,7 @@ class CustomerOrderCancellationService
 
     public function customerCanSelfCancel(Order $order): bool
     {
-        if (! in_array($order->status, self::PRE_PREPARATION_STATUSES, true)) {
+        if (!in_array($order->status, self::PRE_PREPARATION_STATUSES, true)) {
             return false;
         }
 
@@ -87,7 +87,7 @@ class CustomerOrderCancellationService
             ];
         }
 
-        if (! $this->customerCanSelfCancel($order)) {
+        if (!$this->customerCanSelfCancel($order)) {
             abort(422, 'This order can no longer be cancelled online. Please contact the restaurant.');
         }
 
@@ -110,6 +110,71 @@ class CustomerOrderCancellationService
             'refund' => null,
             'refunded' => false,
         ];
+    }
+
+    /**
+     * May the person holding this order's invoice link cancel it themselves? Only a till
+     * ticket that is unpaid and has not gone to the kitchen (owner, 2026-11-29: an owner may
+     * fire a regular's order before it is paid, and then it is too late to cancel online).
+     */
+    public function cancellableFromInvoice(Order $order): bool
+    {
+        return $order->user_id !== null
+            && in_array((string) $order->type, ['online_pickup', 'delivery', 'takeaway'], true)
+            && $this->customerCanSelfCancel($order)
+            && $order->kitchen_started_at === null
+            && !$this->orderHasRecordedPayment($order);
+    }
+
+    /** Cancel from the invoice page. The reason is the customer's own words and is required. */
+    public function cancelFromInvoice(Order $order, string $reason, ?Request $request = null): Order
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            abort(422, 'Please say why you are cancelling.');
+        }
+
+        return DB::transaction(function () use ($order, $reason, $request) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+            if ($locked->status === 'cancelled') {
+                return $locked;
+            }
+            if (!$this->cancellableFromInvoice($locked) || !$this->statusMachine->isAllowed($locked->status, 'cancelled')) {
+                abort(422, 'This order can no longer be cancelled online. Please call us.');
+            }
+
+            $words = 'Customer cancelled: ' . mb_substr($reason, 0, 230);
+            $locked->update([
+                'status' => 'cancelled',
+                'cancellation_reason' => $words,
+                'cancelled_at' => now(),
+                'cancelled_by' => null,
+            ]);
+            if ($locked->restaurant_table_id) {
+                $tableId = (int) $locked->restaurant_table_id;
+                $locked->update(['restaurant_table_id' => null]);
+                \App\Models\RestaurantTable::syncOccupancy($tableId);
+            }
+            \App\Models\Invoice::query()->where('order_id', $locked->id)
+                ->whereNotIn('status', ['paid', 'void', 'cancelled'])
+                ->update(['status' => 'cancelled']);
+
+            app(AuditLogService::class)->log(
+                'customer.order.cancelled',
+                'Order',
+                $locked->id,
+                [],
+                ['status' => 'cancelled', 'reason' => $words, 'customer_id' => $locked->customer_id],
+                ['order_id' => $locked->id, 'source' => 'invoice_page'],
+                $request,
+            );
+
+            DB::afterCommit(function () use ($locked): void {
+                OrderCancelled::dispatch(OrderCancelledData::fromOrder($locked->fresh()));
+            });
+
+            return $locked->fresh();
+        });
     }
 
     private function orderHasRecordedPayment(Order $order): bool
@@ -136,7 +201,7 @@ class CustomerOrderCancellationService
                 return $locked;
             }
 
-            if (! $this->customerCanSelfCancel($locked)) {
+            if (!$this->customerCanSelfCancel($locked)) {
                 abort(422, 'This order can no longer be cancelled online. Please contact the restaurant.');
             }
 
@@ -144,7 +209,7 @@ class CustomerOrderCancellationService
                 abort(422, 'This order has a payment recorded — use the refund path.');
             }
 
-            if (! $this->statusMachine->isAllowed($locked->status, 'cancelled')) {
+            if (!$this->statusMachine->isAllowed($locked->status, 'cancelled')) {
                 abort(422, "Order is {$locked->status} and can't be cancelled.");
             }
 

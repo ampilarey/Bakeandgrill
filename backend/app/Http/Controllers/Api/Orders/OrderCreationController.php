@@ -53,7 +53,7 @@ class OrderCreationController extends Controller
         }
 
         $query = Order::with([
-            'customer:id,name,phone',
+            'customer:id,name,phone,no_show_count',
             'user:id,name',
             'device:id,name,identifier',
             'shift:id,opened_at',
@@ -288,6 +288,12 @@ class OrderCreationController extends Controller
             // the list filter and the row label ended up disagreeing.
             $data['is_customer_placed'] = $order->isCustomerPlaced();
             $data['paid_online'] = (bool) ($order->paid_online ?? false);
+            // Pay first (owner, 2026-11-29): a till pickup or delivery not paid for stays out of the
+            // kitchen, and the till says so before the cashier taps Fire.
+            $data['pay_first'] = \App\Domains\Orders\Support\PayFirst::waiting($order);
+            if (isset($data['customer']) && is_array($data['customer'])) {
+                $data['customer']['no_show_count'] = (int) ($order->customer?->no_show_count ?? 0);
+            }
             if (!$slim) {
                 $data['payment_settlement'] = OrderSettlement::forOrder($order);
                 // The till's Receipts pane prints the fees and each item's
@@ -711,6 +717,9 @@ class OrderCreationController extends Controller
                     $order->setAttribute('customer_unverified_phone', $order->customer->unverified_phone);
                 }
             }
+            // Staff see why it went to the kitchen unpaid, and a no-show (owner, 2026-11-29).
+            $order->makeVisible(['unpaid_fire_reason', 'no_show']);
+            $order->customer?->makeVisible('no_show_count');
             // Every recorded step with the minutes between (owner, 2026-11-07).
             $order->setAttribute('timeline', OrderTimeline::for($order));
 

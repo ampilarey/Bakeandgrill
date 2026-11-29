@@ -40,6 +40,7 @@ function cacheableTabs(tabs: PosTillTabs) {
     can_manage_shared_quick_keys: tabs.canManageSharedQuickKeys,
     popular_now: tabs.popularNow,
     suggestion_strip: tabs.suggestionStrip,
+    pay_first: tabs.payFirst,
   };
 }
 
@@ -156,6 +157,7 @@ export function useMenu(
       can_manage_shared_quick_keys: cached.can_manage_shared_quick_keys,
       popular_now: cached.popular_now,
       suggestion_strip: cached.suggestion_strip,
+      pay_first: cached.pay_first,
     }));
     setUsingCachedMenu(true);
     const savedAtMs = Date.parse(cached.cached_at);

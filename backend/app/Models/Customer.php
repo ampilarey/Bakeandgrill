@@ -73,6 +73,8 @@ class Customer extends Model implements AuthenticatableContract
      */
     protected $hidden = [
         'password',
+        // Staff only (owner, 2026-11-29): how many orders they did not come for.
+        'no_show_count',
         'internal_notes',
         'sms_opt_out_at',
         'credit_notes',

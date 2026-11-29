@@ -163,6 +163,17 @@ final class KitchenBoard
                 ->orWhereNotNull('kitchen_started_at')
                 ->orWhere('pickup_slot_at', '<=', now()->addMinutes(self::leadMinutes())));
 
+        // Pay first (owner, 2026-11-29): a pickup or delivery rung up at the till stays off the
+        // board until it is paid, or until someone allowed sends it unpaid (which fires it).
+        if (\App\Domains\Orders\Support\PayFirst::enabled()) {
+            $query->where(fn (Builder $q) => $q->whereNotIn('type', ['online_pickup', 'delivery'])
+                ->orWhereNull('user_id')
+                ->orWhereNotNull('fired_at')
+                ->orWhereNotNull('kitchen_started_at')
+                ->orWhere('payment_status', 'paid')
+                ->orWhereIn('status', ['paid', 'in_progress', 'ready']));
+        }
+
         /*
          * Nothing to make, nothing to show (owner, 2026-09-09): an order made
          * only of counter goods is hidden. An order with no lines, or a line

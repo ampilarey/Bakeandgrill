@@ -1,4 +1,4 @@
-import { request } from "./client";
+import { ApiRequestError, request } from "./client";
 import type { PosCustomer } from "./customers";
 
 /**
@@ -289,8 +289,25 @@ export async function resumeOrder(orderId: number): Promise<void> {
  * Idempotent — calling on an already-fired order just refreshes
  * the kitchen print (cashier asked for a reprint).
  */
-export async function fireOrderToKitchen(orderId: number): Promise<void> {
-  await request(`/orders/${orderId}/fire-to-kitchen`, { method: "POST" });
+export async function fireOrderToKitchen(orderId: number, unpaidReason?: string): Promise<void> {
+  await request(`/orders/${orderId}/fire-to-kitchen`, {
+    method: "POST",
+    ...(unpaidReason ? { body: JSON.stringify({ unpaid_reason: unpaidReason }) } : {}),
+  });
+}
+
+/**
+ * Pay first (owner, 2026-11-29): the server's refusal to send an unpaid till pickup or
+ * delivery to the kitchen. `canOverride` says this person may send it anyway, with a reason.
+ */
+export function payFirstRefusal(e: unknown): { message: string; canOverride: boolean } | null {
+  const body = e instanceof ApiRequestError ? e.body : undefined;
+  if (!body || typeof body !== "object" || (body as { code?: unknown }).code !== "pay_first") return null;
+  const b = body as { message?: unknown; can_override?: unknown };
+  return {
+    message: typeof b.message === "string" ? b.message : "This order is not paid yet.",
+    canOverride: b.can_override === true,
+  };
 }
 
 /**
@@ -333,8 +350,12 @@ export async function sendPayLink(
 /** POS "Start cooking" — pending/paid → in_progress (KDS Pending → Cooking). */
 export async function startOrderCooking(
   orderId: number,
+  unpaidReason?: string,
 ): Promise<{ order: { id: number; status: string }; unchanged: boolean }> {
-  return request(`/orders/${orderId}/start-cooking`, { method: "POST" });
+  return request(`/orders/${orderId}/start-cooking`, {
+    method: "POST",
+    ...(unpaidReason ? { body: JSON.stringify({ unpaid_reason: unpaidReason }) } : {}),
+  });
 }
 
 export async function markOrderReady(
@@ -365,10 +386,11 @@ export async function markOrderPickedUp(
 export async function cancelOrder(
   orderId: number,
   reason: string,
+  noShow = false,
 ): Promise<{ order: { id: number; status: string }; unchanged: boolean }> {
   return request(`/orders/${orderId}/cancel`, {
     method: "POST",
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify(noShow ? { reason, no_show: true } : { reason }),
   });
 }
 
@@ -592,13 +614,15 @@ export async function fetchReceipts(params: {
     is_customer_placed?: boolean;
     /** The customer paid online, by pay link or invoice (2026-10-15). */
     paid_online?: boolean;
+    /** Pay first: an unpaid till pickup or delivery the kitchen does not have yet (2026-11-29). */
+    pay_first?: boolean;
     /** The customer's unread "Message us" lines (feature 9): how many and the newest. */
     customer_message?: { count: number; latest: string } | null;
     /** A gift for someone else (feature 10): the slip prints GIFT and no prices. */
     is_gift?: boolean;
     gift_to_name?: string | null;
     created_at: string;
-    customer?: { id: number; name?: string; phone?: string } | null;
+    customer?: { id: number; name?: string; phone?: string; no_show_count?: number } | null;
     user?: { id: number; name?: string } | null;
     device?: { id: number; name?: string | null; identifier?: string | null } | null;
     items?: Array<{

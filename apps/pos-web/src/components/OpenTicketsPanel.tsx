@@ -16,7 +16,8 @@ import { PhonePromptModal } from "./openTickets/PhonePromptModal";
 import { SplitItemPicker } from "./openTickets/SplitItemPicker";
 import { TicketList } from "./openTickets/TicketList";
 import { FireEarlyConfirmModal } from "./openTickets/FireEarlyConfirmModal";
-import { VoidConfirmModal } from "./openTickets/VoidConfirmModal";
+import { PayFirstModal } from "./openTickets/PayFirstModal";
+import { NO_SHOW_REASON, VoidConfirmModal } from "./openTickets/VoidConfirmModal";
 import { StatusConfirmModal } from "./openTickets/StatusConfirmModal";
 import { BillLinkModal } from "./openTickets/BillLinkModal";
 
@@ -88,6 +89,10 @@ export function OpenTicketsPanel({
     stageCounts,
     handleFireToKitchen,
     fireEarlyConfirm,
+    payFirst,
+    cancelPayFirst,
+    confirmPayFirstUnpaid,
+    payLinkFromPayFirst,
     cancelFireEarly,
     confirmFireEarly,
     handleSendPayLink,
@@ -113,7 +118,7 @@ export function OpenTicketsPanel({
     closePrintBillFallback,
   } = hook;
 
-  const [voidPrompt, setVoidPrompt] = useState<{ ticket: OpenTicket; reason: string } | null>(null);
+  const [voidPrompt, setVoidPrompt] = useState<{ ticket: OpenTicket; reason: string; noShow?: boolean } | null>(null);
   const [voidBusy, setVoidBusy] = useState(false);
   const isNarrow = useMediaQuery("(max-width: 840px)");
 
@@ -125,7 +130,7 @@ export function OpenTicketsPanel({
 
     setVoidBusy(true);
     try {
-      await confirmVoidTicket(t, reason);
+      await confirmVoidTicket(t, reason, voidPrompt.noShow === true);
       setVoidPrompt(null);
     } finally {
       setVoidBusy(false);
@@ -250,6 +255,8 @@ export function OpenTicketsPanel({
           reason={voidPrompt.reason}
           busy={voidBusy}
           onReasonChange={(reason) => setVoidPrompt((p) => p ? { ...p, reason } : p)}
+          noShow={voidPrompt.noShow === true}
+          onNoShowChange={(noShow) => setVoidPrompt((p) => p ? { ...p, noShow, reason: noShow && p.reason.trim() === "" ? NO_SHOW_REASON : p.reason } : p)}
           onCancel={() => {
             if (voidBusy) return;
             setVoidPrompt(null);
@@ -273,6 +280,17 @@ export function OpenTicketsPanel({
           error={billLink.error}
           copyOnOpen={billLink.copyOnOpen}
           onClose={closeBillLink}
+        />
+      )}
+      {payFirst && (
+        <PayFirstModal
+          ticket={payFirst.ticket}
+          canOverride={payFirst.canOverride}
+          canSendPayLink={canSendPayLink}
+          busy={busyId === payFirst.ticket.id}
+          onCancel={cancelPayFirst}
+          onSendPayLink={payLinkFromPayFirst}
+          onSendUnpaid={confirmPayFirstUnpaid}
         />
       )}
       {fireEarlyConfirm && (

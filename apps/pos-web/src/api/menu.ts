@@ -171,6 +171,8 @@ export type PosTillTabs = {
   popularNow: number[];
   /** Admin → Settings → Ordering: the row of Popular now / Goes with above the menu. */
   suggestionStrip: boolean;
+  /** Pay first: this person's pickup and delivery tickets are saved, not fired, until paid. */
+  payFirst: boolean;
 };
 
 type RawTillTabs = {
@@ -178,6 +180,7 @@ type RawTillTabs = {
   can_manage_shared_quick_keys?: unknown;
   popular_now?: unknown;
   suggestion_strip?: unknown;
+  pay_first?: unknown;
 };
 
 function idList(raw: unknown): number[] {
@@ -217,6 +220,7 @@ export function normalizePosTillTabs(raw: RawTillTabs | undefined): PosTillTabs 
     popularNow: idList(raw?.popular_now),
     // On unless the server says off, so an older cache keeps the row.
     suggestionStrip: raw?.suggestion_strip !== false,
+    payFirst: raw?.pay_first === true,
   };
 }
 

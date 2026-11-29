@@ -90,6 +90,12 @@
             <div class="doc-alert doc-alert--error">{{ session('error') }}</div>
         @endif
 
+        @if (!empty($orderCancelled))
+            <div class="doc-alert doc-alert--error" data-order-cancelled>This order was cancelled. There is nothing to pay.</div>
+        @elseif (!empty($awaitingPayment))
+            <div class="doc-alert doc-alert--info" data-awaiting-payment>Your order is confirmed once payment is done. We start making it as soon as it is paid.</div>
+        @endif
+
         <div class="doc-meta-grid">
             @if ($isTaxInvoice && $gstRow)
                 <div data-tax-invoice-from>
@@ -291,6 +297,18 @@
             <a class="doc-btn {{ empty($page['pay_cta']) ? 'doc-btn-primary' : '' }}" href="{{ url('/invoices/' . $invoice->token . '/pdf') }}">Download PDF</a>
             <button type="button" class="doc-btn doc-btn-print">Print</button>
         </div>
+
+        @if (!empty($canCancel))
+            <details class="doc-cancel" data-cancel-order>
+                <summary>Cancel this order</summary>
+                <form method="post" action="{{ url('/invoices/' . $invoice->token . '/cancel') }}" class="doc-cancel-form">
+                    <p>We have not started making it yet, so you can still cancel. Nothing is charged.</p>
+                    <label for="cancel-reason">Why are you cancelling?</label>
+                    <textarea id="cancel-reason" name="reason" rows="3" minlength="3" maxlength="230" required placeholder="For example: ordered by mistake, changed my mind"></textarea>
+                    <button type="submit" class="doc-btn doc-btn-danger">Cancel my order</button>
+                </form>
+            </details>
+        @endif
 
         @if ($showMistakeCta)
             @php

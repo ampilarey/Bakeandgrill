@@ -9,6 +9,7 @@ import {
   createOrder,
   createOrderPayments,
   fireOrderToKitchen,
+  payFirstRefusal,
   getOrder,
   holdLoyaltyForOrder,
   holdOrder,
@@ -1483,7 +1484,15 @@ export function useOrderCreation(params: Params) {
           if (!approved) throw new Error("Discount approval cancelled.");
         }
         await applyStagedRewards(response.order.id, response.order.total);
-        await fireOrderToKitchen(response.order.id);
+        try {
+          await fireOrderToKitchen(response.order.id);
+        } catch (fireErr) {
+          // Pay first (owner, 2026-11-29): an unpaid pickup or delivery is not sent to the
+          // kitchen. The ticket is kept, parked, and the kitchen gets it once it is paid.
+          if (!payFirstRefusal(fireErr)) throw fireErr;
+          await holdOrder(response.order.id, { ticket_name: name, ticket_note: note });
+          flashNotice("Saved, not sent to the kitchen: it is not paid yet. Send the pay link from Active orders.");
+        }
         params.clearCart();
         params.setSelectedItem(null);
         return;

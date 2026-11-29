@@ -20,6 +20,13 @@ class InvoicePageController extends Controller
             ->view('invoice', [
                 'invoice' => $invoice,
                 'page' => $page,
+                // Pay first (owner, 2026-11-29): the page says the order starts once it is paid,
+                // and offers the customer a way out while the kitchen has not started.
+                'awaitingPayment' => $invoice->order !== null && \App\Domains\Orders\Support\PayFirst::waiting($invoice->order),
+                'canCancel' => $invoice->order !== null
+                    && !in_array($invoice->status, ['paid', 'void', 'cancelled'], true)
+                    && app(\App\Domains\Orders\Services\CustomerOrderCancellationService::class)->cancellableFromInvoice($invoice->order),
+                'orderCancelled' => $invoice->order !== null && $invoice->order->status === 'cancelled',
             ])
             ->header('Cache-Control', 'private, max-age=15, must-revalidate');
     }
@@ -64,6 +71,30 @@ class InvoicePageController extends Controller
         return redirect()->away($url);
     }
 
+    /**
+     * POST /invoices/{token}/cancel — the customer cancels their own order from the bill they were
+     * sent, with a reason, while it is unpaid and has not gone to the kitchen (owner, 2026-11-29).
+     */
+    public function cancel(string $token, \Illuminate\Http\Request $request, \App\Domains\Orders\Services\CustomerOrderCancellationService $cancellations)
+    {
+        $invoice = $this->loadAndHeal($token);
+        $order = $invoice->order;
+        $reason = trim((string) $request->input('reason', ''));
+        if ($order === null || !$cancellations->cancellableFromInvoice($order)) {
+            return redirect()->route('invoices.show', $token)->with('error', 'This order can no longer be cancelled online. Please call us.');
+        }
+        if (mb_strlen($reason) < 3) {
+            return redirect()->route('invoices.show', $token)->with('error', 'Please say why you are cancelling.');
+        }
+        try {
+            $cancellations->cancelFromInvoice($order, $reason, $request);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            return redirect()->route('invoices.show', $token)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('invoices.show', $token)->with('success', 'Your order is cancelled. Nothing was charged.');
+    }
+
     public function pdf(string $token)
     {
         $invoice = $this->loadAndHeal($token);
@@ -97,8 +128,8 @@ class InvoicePageController extends Controller
         if (
             $invoice->order
             && $invoice->type === 'sale'
-            && ! in_array($invoice->status, ['paid', 'void', 'cancelled'], true)
-            && ! $invoice->isOnCreditAccount()
+            && !in_array($invoice->status, ['paid', 'void', 'cancelled'], true)
+            && !$invoice->isOnCreditAccount()
         ) {
             // A card payment the bank took but we never heard about (owner,
             // 2026-10-05): settle it first, then the stale-invoice heal below

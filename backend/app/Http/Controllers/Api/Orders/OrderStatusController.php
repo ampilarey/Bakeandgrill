@@ -13,6 +13,8 @@ use App\Domains\Orders\Actions\HoldOrderAction;
 use App\Domains\Orders\Actions\ResumeOrderAction;
 use App\Domains\Orders\DTOs\OrderCancelledData;
 use App\Domains\Orders\Events\OrderCancelled;
+use App\Domains\Orders\Support\NoShow;
+use App\Domains\Orders\Support\PayFirst;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Controller;
 use App\Models\Item;
@@ -84,6 +86,15 @@ class OrderStatusController extends Controller
         $order = DB::transaction(function () use ($id, $request) {
             $order = Order::with('customer')->lockForUpdate()->findOrFail($id);
 
+            // Pay first (owner, 2026-11-29): an unpaid till pickup or delivery goes to the
+            // kitchen only for someone allowed to send it unpaid, with a reason.
+            $unpaidReason = trim((string) $request->input('unpaid_reason', ''));
+            $refusal = PayFirst::refusal($order, $request->user(), $unpaidReason);
+            if ($refusal !== null) {
+                abort(response()->json($refusal, 422));
+            }
+            $sentUnpaid = PayFirst::waiting($order);
+
             // Held tickets walk the state machine back to pending so KDS
             // can see them. Already-pending orders just get fired_at
             // refreshed (cashier asked for a reprint).
@@ -120,6 +131,10 @@ class OrderStatusController extends Controller
                     app(\App\Domains\Inventory\Services\InventoryDeductionService::class)
                         ->deductForOrder($freshForStock, $request->user()?->id);
                 }
+            }
+
+            if ($sentUnpaid) {
+                PayFirst::overridden($order, $request->user(), $unpaidReason, $request);
             }
 
             app(AuditLogService::class)->log(
@@ -283,6 +298,8 @@ class OrderStatusController extends Controller
 
         $validated = $request->validate([
             'reason' => 'required|string|max:255',
+            // The customer did not come for food already made (owner, 2026-11-29).
+            'no_show' => 'sometimes|boolean',
         ]);
 
         // Settle stuck BML charges before void checks — otherwise a ticket that
@@ -344,12 +361,16 @@ class OrderStatusController extends Controller
             $oldStatus = $order->status;
             $reason = trim($validated['reason']);
 
+            $wasInKitchen = $order->fired_at !== null || in_array($oldStatus, ['in_progress', 'ready'], true);
             $order->update([
                 'status' => 'cancelled',
                 'cancellation_reason' => $reason,
                 'cancelled_at' => now(),
                 'cancelled_by' => $request->user()->id,
             ]);
+            if (!empty($validated['no_show'])) {
+                NoShow::record($order, $request->user(), $wasInKitchen);
+            }
 
             // Return deducted POS stock to the shelves. Online orders
             // only RESERVE stock — the existing OrderCancelled listener
@@ -492,6 +513,13 @@ class OrderStatusController extends Controller
                 return ['error' => "Order is {$order->status} and can't be started."];
             }
 
+            $unpaidReason = trim((string) $request->input('unpaid_reason', ''));
+            $refusal = PayFirst::refusal($order, $request->user(), $unpaidReason);
+            if ($refusal !== null) {
+                return ['refusal' => $refusal];
+            }
+            $sentUnpaid = PayFirst::waiting($order);
+
             $oldStatus = $order->status;
             $updates = ['status' => 'in_progress'];
             if (!$order->fired_at) {
@@ -508,10 +536,16 @@ class OrderStatusController extends Controller
                 ['source' => 'pos'],
                 $request,
             );
+            if ($sentUnpaid) {
+                PayFirst::overridden($order, $request->user(), $unpaidReason, $request);
+            }
 
             return ['order' => $order];
         });
 
+        if (isset($result['refusal'])) {
+            return response()->json($result['refusal'], 422);
+        }
         if (isset($result['error'])) {
             return response()->json(['message' => $result['error']], 422);
         }
@@ -568,7 +602,11 @@ class OrderStatusController extends Controller
             // when the food actually leaves with the customer.
             //
             // Dine-in is EXCLUDED — pay-after-meal is the entire model.
+            // A pickup rung up at the till is not an online order (owner, 2026-11-29: its
+            // card said "Online order is unpaid"): it is paid at the counter, and
+            // markPickedUp refuses to hand it over unpaid.
             if ($order->type === 'online_pickup'
+                && $order->isCustomerPlaced()
                 && $order->payment_status !== 'paid'
                 && $order->status !== 'paid') {
                 return ['error' => 'Online order is unpaid — wait for payment confirmation before marking ready.'];

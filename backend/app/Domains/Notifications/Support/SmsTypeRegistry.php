@@ -120,7 +120,7 @@ final class SmsTypeRegistry
      *
      * @var list<string>
      */
-    public const TELEGRAM_ONLY = ['owner_day_report', 'owner_till_void', 'owner_cash_out'];
+    public const TELEGRAM_ONLY = ['owner_day_report', 'owner_till_void', 'owner_cash_out', 'owner_sent_unpaid'];
 
     /**
      * Their Telegram switches keep the setting keys the Telegram page wrote
@@ -290,6 +290,8 @@ final class SmsTypeRegistry
             // see reports, when they have linked Telegram.
             self::def('owner_day_report', 'Owner: day report when the last shift closes', 'staff', true, false, null, null, null, false, 'Owners, and whoever can see reports', false, ['telegram']),
             self::def('owner_till_void', 'Owner: order cancelled at the till', 'staff', true, false, null, null, null, false, 'Owners, and whoever can see reports', false, ['telegram']),
+            // Pay first (owner, 2026-11-29): someone allowed sent a till pickup or delivery to the kitchen before it was paid for.
+            self::def('owner_sent_unpaid', 'Owner: order sent to the kitchen unpaid', 'staff', true, false, null, null, null, false, 'Owners, and whoever can see reports', false, ['telegram']),
             self::def('owner_cash_out', 'Owner: cash taken out of a drawer', 'staff', true, false, null, null, null, false, 'Owners, and whoever can see reports', false, ['telegram']),
 
             // SMS audit, 2026-09-24: the twenty-six paths that still sent under

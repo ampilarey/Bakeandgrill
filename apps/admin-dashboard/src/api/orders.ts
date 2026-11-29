@@ -41,7 +41,11 @@ export type Order = {
    *  parked in Open Tickets (Save without Fire). */
   fired_at?: string | null;
   // Nested customer object returned by the staff list endpoint
-  customer?: { id: number; name: string; phone: string } | null;
+  customer?: { id: number; name: string; phone: string; no_show_count?: number } | null;
+  /** Why someone sent it to the kitchen before it was paid for (owner, 2026-11-29). */
+  unpaid_fire_reason?: string | null;
+  /** The customer did not come. */
+  no_show?: boolean;
   user?: { id: number; name: string } | null;
   device?: { id: number; name: string; identifier?: string } | null;
   shift?: { id: number; opened_at?: string } | null;

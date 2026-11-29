@@ -129,6 +129,9 @@ class ManagerPermissionAllowlistTest extends TestCase
         'pos.access',
         'pos.active_orders',
         'pos.close_shift',
+        // Pay first (2026-11-29, intentional, owner said yes): managers and the owner may send
+        // an unpaid till pickup or delivery to the kitchen, with a reason. Cashiers may not.
+        'pos.fire_unpaid',
         'pos.hold_resume',
         'pos.lock_screen',
         'pos.manage_order_status',

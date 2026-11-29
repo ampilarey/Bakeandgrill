@@ -32,6 +32,10 @@
     <div class="doc-card-body">
         <p class="doc-subtitle">Review your order below, agree to our terms, then pay securely with BML.</p>
 
+        @if (!empty($awaitingPayment))
+            <div class="doc-alert doc-alert--info" data-awaiting-payment>Your order is confirmed once payment is done. We start making it as soon as it is paid.</div>
+        @endif
+
         @if (session('error'))
             <div class="doc-alert doc-alert--error">{{ session('error') }}</div>
         @endif

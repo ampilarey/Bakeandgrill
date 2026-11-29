@@ -152,6 +152,7 @@ final class PermissionCatalog
             ['group' => 'POS', 'slug' => 'pos.view_this_device_orders', 'name' => 'View this device orders'],
             ['group' => 'POS', 'slug' => 'pos.view_all_station_orders', 'name' => 'View all station orders'],
             ['group' => 'POS', 'slug' => 'pos.manage_order_status', 'name' => 'Update order status', 'description' => 'Start cooking, mark ready, and mark picked up on active orders'],
+            ['group' => 'POS', 'slug' => 'pos.fire_unpaid', 'name' => 'Send an unpaid pickup or delivery to the kitchen', 'description' => 'Fire a till pickup or delivery before it is paid for, with a reason. Everyone else must take payment or send the pay link first'],
 
             // Orders
             ['group' => 'Orders', 'slug' => 'orders.create', 'name' => 'Create orders'],
@@ -533,6 +534,7 @@ final class PermissionCatalog
             'pos.access',
             'pos.active_orders',
             'pos.close_shift',
+            'pos.fire_unpaid',
             'pos.hold_resume',
             'pos.lock_screen',
             'pos.manage_order_status',

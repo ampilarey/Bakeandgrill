@@ -1188,6 +1188,7 @@ export function PosShellLayout() {
           tableAuto={tableAuto}
           orderType={orderType}
           setOrderType={handleOrderTypeToggle}
+          payFirst={menu.tillTabs.payFirst}
           onConfirm={handleSaveTicketSubmit}
           onCancel={() => setShowSaveTicket(false)}
         />

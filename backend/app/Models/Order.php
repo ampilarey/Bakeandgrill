@@ -115,7 +115,7 @@ class Order extends Model
     // once, 2026-10-10) — not part of the order API.
     // Kitchen bookkeeping; the kitchen screen reads them through its own
     // payload, and leaving them out keeps the order JSON contract unchanged.
-    protected $hidden = ['unstarted_alerted_at', 'delay_alerted_at', 'kitchen_started_at', 'ready_at', 'gift_sms_sent_at'];
+    protected $hidden = ['unstarted_alerted_at', 'delay_alerted_at', 'kitchen_started_at', 'ready_at', 'gift_sms_sent_at', 'unpaid_fire_reason', 'unpaid_fired_by', 'no_show'];
 
     protected $casts = [
         // FK integer columns — MySQL PDO returns these as strings without explicit casts
@@ -129,6 +129,7 @@ class Order extends Model
         // Datetimes
         'held_at' => 'datetime',
         'fired_at' => 'datetime',
+        'no_show' => 'boolean',
         'paid_at' => 'datetime',
         'completed_at' => 'datetime',
         'is_gift' => 'boolean',

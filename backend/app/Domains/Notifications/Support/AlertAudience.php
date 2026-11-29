@@ -153,6 +153,7 @@ final class AlertAudience
         'owner_day_report' => self::REPORTS,
         'owner_till_void' => self::REPORTS,
         'owner_cash_out' => self::REPORTS,
+        'owner_sent_unpaid' => self::REPORTS,
     ];
 
     /** The old mode → groups, for rows saved before 2026-10-10. */

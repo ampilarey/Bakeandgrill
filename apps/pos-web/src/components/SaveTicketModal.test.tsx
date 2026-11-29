@@ -55,4 +55,24 @@ describe("SaveTicketModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save ticket" }));
     await waitFor(() => expect(onConfirm).toHaveBeenLastCalledWith("Aisha", undefined, false));
   });
+
+  it("saves a pickup without firing while it waits for payment, and fires as before otherwise", async () => {
+    // Owner, 2026-11-29: a pickup was cooked unpaid and the customer never came.
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    const { unmount } = render(<SaveTicketModal {...base} orderType="Pickup" selectedTableId={null} payFirst onConfirm={onConfirm} />);
+    expect(screen.getByTestId("save-pay-first").textContent).toContain("goes to the kitchen once it is paid");
+    expect(screen.queryByText(/Fire now/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save ticket" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(onConfirm.mock.calls[0][2]).toBe(false);
+    unmount();
+
+    render(<SaveTicketModal {...base} orderType="Pickup" selectedTableId={null} onConfirm={vi.fn()} />);
+    expect(screen.queryByTestId("save-pay-first")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save & Fire" })).toBeTruthy();
+
+    // A dine-in ticket is never held back: the customer is at the counter.
+    render(<SaveTicketModal {...base} orderType="Dine-in" selectedTableId={10} payFirst onConfirm={vi.fn()} />);
+    expect(screen.queryByTestId("save-pay-first")).toBeNull();
+  });
 });

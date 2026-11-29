@@ -35,6 +35,13 @@ class PosPayPageController extends Controller
             $order->refresh();
         }
 
+        // A cancelled order takes no money (owner, 2026-11-29: the customer may cancel from the bill).
+        if ($order->status === 'cancelled') {
+            return redirect()
+                ->route('receipts.show', $receipt->token)
+                ->with('error', 'This order was cancelled. There is nothing to pay.');
+        }
+
         if ($this->orderIsFullyPaid($order)) {
             return redirect()
                 ->route('receipts.show', $receipt->token)
@@ -55,6 +62,7 @@ class PosPayPageController extends Controller
             'order' => $order,
             'amountDueLaar' => $remainingLaar,
             'amountDue' => round($remainingLaar / 100, 2),
+            'awaitingPayment' => \App\Domains\Orders\Support\PayFirst::waiting($order),
         ]);
     }
 
@@ -71,6 +79,13 @@ class PosPayPageController extends Controller
         $order = $receipt->order;
         if ($order === null) {
             abort(404);
+        }
+
+        // A cancelled order takes no money (owner, 2026-11-29: the customer may cancel from the bill).
+        if ($order->status === 'cancelled') {
+            return redirect()
+                ->route('receipts.show', $receipt->token)
+                ->with('error', 'This order was cancelled. There is nothing to pay.');
         }
 
         if ($this->orderIsFullyPaid($order)) {
