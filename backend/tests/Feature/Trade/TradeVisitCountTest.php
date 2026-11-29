@@ -204,4 +204,33 @@ class TradeVisitCountTest extends TestCase
         $this->assertSame(500000, (int) $customer->credit_limit_laar);
         $this->assertSame(1500, $res->json('trade_account.default_discount_bp'));
     }
+
+    public function test_a_shop_takes_its_own_rate_on_an_item(): void
+    {
+        // The shop keeps 10% by default, but 25% on this item (and the item's standard wholesale
+        // price no longer decides for this shop).
+        $this->postJson("/api/admin/trade-accounts/{$this->account->id}/prices", [
+            'item_id' => $this->item->id,
+            'commission_bp' => 2500,
+        ])->assertCreated()->assertJsonPath('price_entry.commission_bp', 2500);
+
+        $this->getJson("/api/admin/trade-accounts/{$this->account->id}/price-preview?item_id={$this->item->id}")
+            ->assertOk()
+            ->assertJsonPath('price_laar', 7500)
+            ->assertJsonPath('commission_percent', 25);
+
+        // It follows the selling price.
+        $this->item->update(['base_price' => 200.00]);
+        [$id] = $this->send(2, 'vc-rate');
+        $this->assertSame(15000, TradeDelivery::with('lines')->find($id)->lines->sole()->unit_price_laar);
+
+        // Setting it again replaces it, here with a fixed price.
+        $this->postJson("/api/admin/trade-accounts/{$this->account->id}/prices", [
+            'item_id' => $this->item->id,
+            'price_laar' => 9000,
+        ])->assertOk()->assertJsonPath('price_entry.commission_bp', null);
+        $this->getJson("/api/admin/trade-accounts/{$this->account->id}/price-preview?item_id={$this->item->id}")
+            ->assertJsonPath('price_laar', 9000)
+            ->assertJsonPath('commission_percent', null);
+    }
 }

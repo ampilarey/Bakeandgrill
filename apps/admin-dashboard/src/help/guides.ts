@@ -1121,15 +1121,16 @@ export const GUIDES: Guide[] = [
     steps: [
       'Open Wholesale → Shops and tap Add shop.',
       'Type the shop name. For A new shop type its phone; for a shop that is already a customer, tap Already a customer and pick it.',
-      'Type Commission the shop keeps (%) and the Credit limit (MVR), then tap Create account.',
-      'On the shop\'s page, give an item its own price under Price list when the commission does not fit that item.',
+      'Type Usual commission the shop keeps (%) and the Credit limit (MVR), then tap Create account.',
+      'A different commission on some items: on the shop\'s page, under Rates by item, tap Set an item\'s rate, pick the item and type its commission (or a fixed price).',
     ],
     notes: [
       'At 15% commission, a dish you sell for MVR 100 earns the shop MVR 15 and it pays you MVR 85.',
       'The credit limit is the most the shop may owe and hold of yours together. Nothing can be sent to a shop without one.',
       'Each shop has its own commission. Change it later on the shop\'s page under Shop\'s commission.',
+      'An item\'s own rate wins over the shop\'s usual commission. Rates by item lists what the shop pays you and keeps for every item.',
     ],
-    words: 'wholesale shop add new commission rate percent consignment credit limit reseller',
+    words: 'wholesale shop add new commission rate percent per item different rates consignment credit limit reseller',
   },
   {
     id: 'wholesale-send',

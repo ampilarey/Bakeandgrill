@@ -45,6 +45,8 @@ export type TradePriceEntry = {
   item_id: number;
   variant_id: number | null;
   price_laar: number;
+  /** This shop's commission on the item, in hundredths of a percent; null for a fixed price. */
+  commission_bp?: number | null;
   price_mvr: string;
   is_active: boolean;
   source: TradePriceSource;
@@ -61,6 +63,9 @@ export type ResolvedTradePriceRow = {
   price_laar: number | null;
   price_mvr: string | null;
   source: TradePriceSource;
+  /** The commission the price was worked out from; null when it is a fixed price. */
+  commission_percent?: number | null;
+  retail_laar?: number | null;
   has_account_entry: boolean;
   item_wholesale_price_laar: number | null;
 };
@@ -132,7 +137,7 @@ export async function fetchResolvedTradePrices(
 
 export async function createTradePrice(
   accountId: number,
-  data: { item_id: number; variant_id?: number | null; price_laar: number; is_active?: boolean },
+  data: { item_id: number; variant_id?: number | null; price_laar?: number; commission_bp?: number; is_active?: boolean },
 ): Promise<{ price_entry: TradePriceEntry }> {
   return req(`/admin/trade-accounts/${accountId}/prices`, {
     method: 'POST',

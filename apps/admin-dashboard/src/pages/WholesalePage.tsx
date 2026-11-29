@@ -291,7 +291,7 @@ export default function WholesalePage() {
             )}
             <div className="form-grid-2" style={{ display: 'grid', '--cols': '1fr 1fr', gap: 12 }}>
               <div>
-                <label style={labelStyle}>Commission the shop keeps (%)</label>
+                <label style={labelStyle}>Usual commission the shop keeps (%)</label>
                 <Input type="number" min={0} max={100} step={0.5} value={commission} onChange={setCommission} placeholder="e.g. 15" />
               </div>
               {canCredit && (
@@ -303,6 +303,7 @@ export default function WholesalePage() {
             </div>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
               The credit limit is the most the shop may owe and hold of ours together. Nothing can be sent to a shop without one.
+              A different commission on some items? After creating, set it on the shop&apos;s page under Rates by item.
             </p>
             <div className="form-grid-2" style={{ display: 'grid', '--cols': '1fr 1fr', gap: 12 }}>
               <div>

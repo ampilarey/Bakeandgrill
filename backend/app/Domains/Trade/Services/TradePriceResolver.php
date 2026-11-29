@@ -23,9 +23,20 @@ final class TradePriceResolver
         Item $item,
         ?Variant $variant = null,
     ): ResolvedTradePrice {
-        $listPrice = $this->accountListPrice($account, $item, $variant);
-        if ($listPrice !== null) {
-            return ResolvedTradePrice::of($listPrice, ResolvedTradePrice::SOURCE_ACCOUNT_LIST);
+        $entry = $this->accountListEntry($account, $item, $variant);
+        if ($entry !== null) {
+            // This shop's own rate for this item (owner, 2026-11-30: "Shops takes different rates
+            // for different items"): worked out from today's selling price, so it follows a
+            // price change. A row with no rate is a fixed price.
+            if ($entry->commission_bp !== null) {
+                $price = $this->afterCommission($item, $variant, (int) $entry->commission_bp);
+                if ($price !== null) {
+                    return ResolvedTradePrice::of($price, ResolvedTradePrice::SOURCE_ACCOUNT_LIST, (int) $entry->commission_bp);
+                }
+            }
+
+            // 0 is a legitimate agreed price — do not treat as unset.
+            return ResolvedTradePrice::of((int) $entry->price_laar, ResolvedTradePrice::SOURCE_ACCOUNT_LIST);
         }
 
         if ($item->wholesale_price_laar !== null) {
@@ -39,22 +50,30 @@ final class TradePriceResolver
             return ResolvedTradePrice::none();
         }
 
-        $retailLaar = $this->baseRetailLaar($item, $variant);
-        if ($retailLaar === null) {
+        $priceLaar = $this->afterCommission($item, $variant, (int) $account->default_discount_bp);
+        if ($priceLaar === null) {
             return ResolvedTradePrice::none();
         }
 
-        $discount = (new Money($retailLaar))->percentageDiscount((int) $account->default_discount_bp);
-        $priceLaar = $retailLaar - $discount->amountLaar;
-
-        return ResolvedTradePrice::of($priceLaar, ResolvedTradePrice::SOURCE_RETAIL_DISCOUNT);
+        return ResolvedTradePrice::of($priceLaar, ResolvedTradePrice::SOURCE_RETAIL_DISCOUNT, (int) $account->default_discount_bp);
     }
 
-    private function accountListPrice(
+    /** What the shop pays us for one: the plain selling price less its commission. */
+    public function afterCommission(Item $item, ?Variant $variant, int $commissionBp): ?int
+    {
+        $retailLaar = $this->baseRetailLaar($item, $variant);
+        if ($retailLaar === null) {
+            return null;
+        }
+
+        return $retailLaar - (new Money($retailLaar))->percentageDiscount($commissionBp)->amountLaar;
+    }
+
+    private function accountListEntry(
         TradeAccount $account,
         Item $item,
         ?Variant $variant,
-    ): ?int {
+    ): ?TradePriceListEntry {
         // 1) Variant-specific row when a variant was requested.
         if ($variant !== null) {
             $variantEntry = TradePriceListEntry::query()
@@ -65,8 +84,7 @@ final class TradePriceResolver
                 ->first();
 
             if ($variantEntry !== null) {
-                // 0 is a legitimate agreed price — do not treat as unset.
-                return (int) $variantEntry->price_laar;
+                return $variantEntry;
             }
         }
 
@@ -74,18 +92,12 @@ final class TradePriceResolver
         //    variant was requested but has no own row. Skipping this step
         //    previously sent variants through retail_discount and could
         //    more than double the agreed shop price.
-        $itemEntry = TradePriceListEntry::query()
+        return TradePriceListEntry::query()
             ->where('trade_account_id', $account->id)
             ->where('item_id', $item->id)
             ->whereNull('variant_id')
             ->where('is_active', true)
             ->first();
-
-        if ($itemEntry === null) {
-            return null;
-        }
-
-        return (int) $itemEntry->price_laar;
     }
 
     /**
