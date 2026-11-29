@@ -1776,8 +1776,19 @@ one step: `new_customer_phone` makes the customer, `credit_limit_mvr` approves c
 changed on its own page** (owner, 2026-11-30: "There is no way to edit shops… when I clicked credit it opened customer
 credit page"): each Shops row has Edit and each With shops card Edit shop, the page's first part is Shop details (a box
 saves when it is left), and Credit limit there sets or changes the limit (`credit_limit_mvr` on `PATCH`, the same
-`approveCredit`), so the owner is never sent to the customer record to make a shop usable. A shop is a customer record
-underneath (one ledger for bills and payments); a hold or a block is still done on that record. A new figure
+`approveCredit`), so the owner is never sent to the customer record to make a shop usable. **A shop is a partner, not a customer** (owner, 2026-11-30: "It should not see in the customer list. Its totally
+different"; then, of the four kinds of sale: a shop that sells for us and a reseller who buys outright are partners under
+Wholesale, sale or return and firm sale; a customer buying a lot once stays on the till and pays first; a party is
+Catering). The record underneath stays a customer row, because the invoices, payments, statements and the shop's own
+sign-in are built on it, but one made by Add shop → A new shop is `customers.is_shop` (hidden from the model's JSON; a
+shop made on a person who already buys from us is not marked, and stays a customer too). **Every customer list, count,
+search and marketing audience reads `Customer::people()`**: the Admin customer list and segments, the till's customer
+search, the SMS campaign audience, the newsletter, birthday offers, the customer counts and the bot's Find a customer.
+Money is never hidden: Accounts on credit still lists a shop, marked "Shop: see Wholesale" (`is_shop`,
+`trade_account_id` on the row), and sums keep it. Stop sending / Allow sending again on the shop's page puts its credit
+on hold or back (`PATCH /admin/customers/{id}/credit`, `set_status`), and a rename there renames the record. A new
+screen that lists or counts customers, or sends them offers, starts from `people()`; one that works on a known record or
+adds up money does not. A new figure
 about a shop goes into `TradeHoldings`; a new way to count goes through `reconcile()`, never a second path.
 `TradeVisitCountTest`, `WholesaleWithShopsPage.test.tsx`, `WholesaleReconcilePanel.test.tsx`.
 

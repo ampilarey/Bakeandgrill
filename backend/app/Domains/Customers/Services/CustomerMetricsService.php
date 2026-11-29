@@ -24,10 +24,10 @@ final class CustomerMetricsService
     {
         $now = now();
         $metrics = [
-            'total_customers' => Customer::count(),
-            'new_customers_today' => Customer::whereDate('created_at', $now->toDateString())->count(),
-            'new_customers_7d' => Customer::where('created_at', '>=', $now->copy()->subDays(7))->count(),
-            'new_customers_30d' => Customer::where('created_at', '>=', $now->copy()->subDays(30))->count(),
+            'total_customers' => Customer::people()->count(),
+            'new_customers_today' => Customer::people()->whereDate('created_at', $now->toDateString())->count(),
+            'new_customers_7d' => Customer::people()->where('created_at', '>=', $now->copy()->subDays(7))->count(),
+            'new_customers_30d' => Customer::people()->where('created_at', '>=', $now->copy()->subDays(30))->count(),
             'active_customers_30d' => $this->activeCustomersCount(30),
             'active_customers_90d' => $this->activeCustomersCount(90),
             'customers_with_paid_orders' => $this->customersWithPaidOrdersCount(),
@@ -35,9 +35,9 @@ final class CustomerMetricsService
             'vip_customers' => $this->segments->segmentCount('vip_customers'),
             'total_paid_orders' => $this->paidOrdersBase()->count(),
             'total_paid_revenue' => round((float) $this->paidOrdersBase()->sum('total'), 2),
-            'sms_opt_in_count' => Customer::where(fn ($q) => $q->where('sms_opt_out', false)->orWhereNull('sms_opt_out'))->count(),
-            'sms_opt_out_count' => Customer::where('sms_opt_out', true)->count(),
-            'incomplete_profile_count' => Customer::where(function ($q): void {
+            'sms_opt_in_count' => Customer::people()->where(fn ($q) => $q->where('sms_opt_out', false)->orWhereNull('sms_opt_out'))->count(),
+            'sms_opt_out_count' => Customer::people()->where('sms_opt_out', true)->count(),
+            'incomplete_profile_count' => Customer::people()->where(function ($q): void {
                 $q->where('is_profile_complete', false)->orWhereNull('name')->orWhere('name', '');
             })->count(),
             'approved_credit_customers' => Customer::where('credit_enabled', true)->count(),

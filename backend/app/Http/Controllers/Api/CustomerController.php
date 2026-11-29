@@ -57,7 +57,7 @@ class CustomerController extends Controller
         // chars to search the full list.
         $limit = max(1, min(100, (int) $request->query('limit', 50)));
         if (mb_strlen($q) < 2) {
-            $recent = Customer::query()
+            $recent = Customer::people()
                 ->select(['id', 'name', 'phone', 'email', 'loyalty_points', 'tier', 'sms_opt_out', 'last_order_at', 'created_at'])
                 ->withCount('orders')
                 ->orderByRaw('COALESCE(last_order_at, created_at) DESC')
@@ -66,7 +66,7 @@ class CustomerController extends Controller
 
             return response()->json([
                 'data' => $recent,
-                'total' => Customer::count(),
+                'total' => Customer::people()->count(),
                 'limit' => $limit,
             ]);
         }
@@ -84,7 +84,7 @@ class CustomerController extends Controller
         // LOWER() on both sides keeps the match case-insensitive on Postgres,
         // where LIKE is case-sensitive (MySQL/SQLite collations already are not).
         $like = '%' . mb_strtolower($q) . '%';
-        $matches = Customer::query()
+        $matches = Customer::people()
             ->select(['id', 'name', 'phone', 'email', 'loyalty_points', 'tier', 'sms_opt_out', 'last_order_at'])
             ->withCount('orders')
             ->where(function ($w) use ($like, $q, $normalised) {

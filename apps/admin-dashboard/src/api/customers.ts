@@ -717,6 +717,9 @@ export type CreditAccountRow = {
   approved_at: string | null;
 };
 
+/** On a credit account row: a wholesale shop, managed under Wholesale. */
+export type CreditAccountShop = { is_shop?: boolean; trade_account_id?: number | null };
+
 export type CreditAccountsTotals = {
   accounts: number;
   active: number;
@@ -729,7 +732,7 @@ export type CreditAccountsTotals = {
 };
 
 export type CreditAccountsResponse = {
-  data: CreditAccountRow[];
+  data: Array<CreditAccountRow & CreditAccountShop>;
   total: number;
   page: number;
   per_page: number;

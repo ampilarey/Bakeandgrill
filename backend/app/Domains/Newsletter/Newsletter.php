@@ -88,7 +88,7 @@ final class Newsletter
     {
         $out = NewsletterSubscriber::query()->whereNotNull('confirmed_at')->whereNull('unsubscribed_at')->whereNull('bounced_at')->get()->keyBy('email');
         $blocked = NewsletterSubscriber::query()->where(fn ($q) => $q->whereNotNull('unsubscribed_at')->orWhereNotNull('bounced_at'))->pluck('email')->flip();
-        Customer::query()->whereNotNull('email')->whereNotNull('email_verified_at')->where('is_active', true)->orderBy('id')
+        Customer::people()->whereNotNull('email')->whereNotNull('email_verified_at')->where('is_active', true)->orderBy('id')
             ->chunk(500, function ($customers) use ($out, $blocked): void {
                 foreach ($customers as $customer) {
                     $email = mb_strtolower(trim((string) $customer->email));

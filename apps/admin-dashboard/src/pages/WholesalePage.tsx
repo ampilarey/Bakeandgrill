@@ -41,7 +41,7 @@ export default function WholesalePage() {
   const [now, setNow] = useState<Record<number, ShopHolding>>({});
   const accountCtl = useSortFilter(accounts, [
     { key: 'shop', label: 'Shop', get: (a) => [a.shop_name, a.contact_name, a.contact_phone].filter(Boolean).join(' ') },
-    { key: 'customer', label: 'Customer', get: (a) => a.customer?.name ?? a.customer?.phone },
+    { key: 'customer', label: 'Phone', get: (a) => a.contact_phone ?? a.customer?.phone },
     { key: 'has', label: 'Has of ours', kind: 'number', get: (a) => (now[a.id]?.at_shop_laar ?? 0) / 100 },
     { key: 'owes', label: 'Owes', kind: 'number', get: (a) => ((now[a.id]?.owed_laar ?? 0) + (now[a.id]?.sold_unbilled_laar ?? 0)) / 100 },
     { key: 'commission', label: 'Commission', kind: 'number', get: (a) => (a.default_discount_bp ?? 0) / 100 },
@@ -212,11 +212,12 @@ export default function WholesalePage() {
                     )}
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 13 }}>
-                    {a.customer ? (
-                      <Link to={`/customers?customer=${a.customer.id}`} style={{ color: 'var(--color-text)', textDecoration: 'none' }}>
-                        {a.customer.name ?? a.customer.phone}
-                      </Link>
-                    ) : '—'}
+                    {a.contact_phone ?? a.customer?.phone ?? '—'}
+                    {a.customer && !a.customer.is_shop && (
+                      <div style={{ fontSize: 12 }}>
+                        <Link to={`/customers?customer=${a.customer.id}`} style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>Also a customer</Link>
+                      </div>
+                    )}
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 13, whiteSpace: 'nowrap' }}>
                     {now[a.id] ? (now[a.id].pieces > 0 ? `${now[a.id].pieces} pcs · ${mvr(now[a.id].at_shop_laar)}` : 'Nothing') : '…'}

@@ -36,7 +36,7 @@ class AdminCustomerController extends Controller
             ]);
         }
 
-        $query = Customer::withCount('orders')
+        $query = Customer::people()->withCount('orders')
             ->withExists(['erasureRequests as erasure_requested' => fn ($q) => $q->where('status', 'pending')])
             ->orderByDesc('created_at');
 

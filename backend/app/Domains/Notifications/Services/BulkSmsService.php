@@ -221,7 +221,8 @@ class BulkSmsService
     public function audienceQuery(array $criteria): Builder
     {
         $criteria = $this->effectiveCriteria($criteria);
-        $query = Customer::query();
+        // Offers go to people who buy from us, never to a shop that sells for us.
+        $query = Customer::people();
 
         // Default: exclude opted-out customers
         $optedIn = $criteria['opted_in'] ?? true;

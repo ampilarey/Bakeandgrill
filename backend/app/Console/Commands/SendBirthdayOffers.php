@@ -40,7 +40,7 @@ class SendBirthdayOffers extends Command
         $points = $settings['birthday_points'];
         $sent = 0;
 
-        Customer::query()
+        Customer::people()
             ->whereNotNull('date_of_birth')
             ->where('sms_opt_out', false)
             ->whereNotNull('phone')

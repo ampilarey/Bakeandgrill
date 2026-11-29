@@ -9,6 +9,8 @@ export type TradeAccountCustomer = {
   id: number;
   name: string | null;
   phone: string;
+  /** The record is this shop and nothing else: it is not in the customer screens. */
+  is_shop?: boolean;
   credit_enabled: boolean;
   credit_status: string | null;
   credit_limit_laar: number | null;

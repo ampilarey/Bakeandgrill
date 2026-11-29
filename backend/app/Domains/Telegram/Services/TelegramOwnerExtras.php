@@ -898,7 +898,7 @@ class TelegramOwnerExtras
         }
         $q = trim($query);
         $digits = preg_replace('/\D/', '', $q) ?? '';
-        $search = Customer::query();
+        $search = Customer::people();
         if (strlen($digits) >= 5 && strlen($digits) >= mb_strlen(preg_replace('/[\s+\-]/', '', $q) ?? '') - 1) {
             $search->where('phone', 'like', '%' . substr($digits, -7) . '%');
         } elseif (mb_strlen($q) >= 2) {

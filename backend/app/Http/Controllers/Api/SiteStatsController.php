@@ -138,8 +138,8 @@ class SiteStatsController extends Controller
                 ],
             ],
             'customers' => [
-                'total' => Customer::count(),
-                'new_this_month' => Customer::where('created_at', '>=', $monthStart)->count(),
+                'total' => Customer::people()->count(),
+                'new_this_month' => Customer::people()->where('created_at', '>=', $monthStart)->count(),
             ],
             'revenue' => [
                 // MVR, GST-inclusive, paid orders only.

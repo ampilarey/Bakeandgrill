@@ -1129,6 +1129,8 @@ export const GUIDES: Guide[] = [
       'The credit limit is the most the shop may owe and hold of yours together. Nothing can be sent to a shop without one.',
       'To change a shop later, tap Edit on its row. Every box on the shop\'s page saves when you leave it, and Save limit there sets or changes the credit limit.',
       'Each shop has its own commission. Change it later on the shop\'s page under Shop\'s commission.',
+      'A shop added as A new shop is not in the customer list, the till\'s customer search or offer texts. Everything about it is under Wholesale.',
+      'To stop sending to a shop for a while, open its page and tap Stop sending to this shop under Credit limit. What it owes and holds stays as it is.',
       'An item\'s own rate wins over the shop\'s usual commission. Rates by item lists what the shop pays you and keeps for every item.',
     ],
     words: 'wholesale shop add new commission rate percent per item different rates consignment credit limit reseller',

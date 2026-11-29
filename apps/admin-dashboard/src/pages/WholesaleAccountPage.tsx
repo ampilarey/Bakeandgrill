@@ -14,6 +14,7 @@ import {
   fetchResolvedTradePrices,
   fetchTradeAccount,
   fetchTradePrices,
+  updateCustomerCredit,
   updateTradeAccount,
   type MenuItem,
   type ResolvedTradePriceRow,
@@ -146,6 +147,21 @@ export default function WholesaleAccountPage() {
       const res = await updateTradeAccount(account.id, partial);
       setAccount(res.trade_account);
       setSaveMsg('Saved');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Stop or allow new sends: the shop's credit goes on hold or back to active, here and not on a customer page. */
+  const setSending = async (status: 'active' | 'on_hold') => {
+    if (!account?.customer) return;
+    setSaving(true);
+    setError('');
+    try {
+      await updateCustomerCredit(account.customer.id, { action: 'set_status', credit_status: status });
+      await load();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -320,12 +336,7 @@ export default function WholesaleAccountPage() {
           {account.customer && (
             <>
               {' '}
-              <Link
-                to={`/customers?customer=${account.customer.id}`}
-                style={{ color: 'var(--color-primary)', fontWeight: 600 }}
-              >
-                Or open the customer record
-              </Link>
+              <span />
             </>
           )}
         </div>
@@ -525,7 +536,7 @@ export default function WholesaleAccountPage() {
           >
             {account.customer ? (
               <>
-                <div style={{ fontWeight: 600, marginBottom: 8 }}>
+                <div style={{ fontWeight: 600, marginBottom: 8, display: account.customer.is_shop ? 'none' : undefined }}>
                   <Link
                     to={`/customers?customer=${account.customer.id}`}
                     style={{ color: 'var(--color-primary)', textDecoration: 'none' }}
@@ -534,8 +545,10 @@ export default function WholesaleAccountPage() {
                   </Link>
                 </div>
                 <dl style={{ margin: 0, display: 'grid', gap: 8, fontSize: 13 }}>
-                  <Row label="Credit enabled" value={account.customer.credit_enabled ? 'Yes' : 'No'} />
-                  <Row label="Status" value={account.customer.credit_status ?? '—'} />
+                  <Row
+                    label="Sending"
+                    value={!account.customer.credit_enabled ? 'No limit yet' : account.customer.credit_status === 'active' ? 'Allowed' : 'Stopped'}
+                  />
                   <Row label="Limit" value={formatMvrFromLaar(account.customer.credit_limit_laar)} />
                   <Row label="Balance owed" value={formatMvrFromLaar(account.customer.credit_balance_laar)} />
                   {(account.customer.credit_in_hand_laar ?? 0) > 0 && (
@@ -553,9 +566,19 @@ export default function WholesaleAccountPage() {
                     </div>
                   </div>
                 )}
+                {can('customers.credit.manage') && account.customer.credit_enabled && (
+                  <div style={{ marginTop: 12 }}>
+                    {account.customer.credit_status === 'active' ? (
+                      <Btn variant="danger-outline" disabled={saving} onClick={() => void setSending('on_hold')}>Stop sending to this shop</Btn>
+                    ) : (
+                      <Btn disabled={saving} onClick={() => void setSending('active')}>Allow sending again</Btn>
+                    )}
+                  </div>
+                )}
                 <p style={{ ...helpStyle, marginTop: 12 }}>
-                  The limit is the most this shop may owe and hold of yours together. A shop is kept as a customer record
-                  so its bills and payments sit in one place; putting credit on hold is done on that record (tap the name above).
+                  The limit is the most this shop may owe and hold of yours together. Stopping keeps what it owes and
+                  holds as it is; only new sends are refused.
+                  {account.customer.is_shop ? '' : ' This shop is also one of your customers, so it stays in the customer list too.'}
                 </p>
               </>
             ) : (

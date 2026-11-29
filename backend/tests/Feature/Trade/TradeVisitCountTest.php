@@ -267,4 +267,36 @@ class TradeVisitCountTest extends TestCase
             ->assertJsonPath('trade_account.customer.credit_enabled', true)
             ->assertJsonPath('trade_account.customer.credit_limit_laar', 300000);
     }
+
+    public function test_a_shop_is_not_in_the_customer_screens(): void
+    {
+        $res = $this->postJson('/api/admin/trade-accounts', [
+            'shop_name' => 'Hidden Mart',
+            'new_customer_phone' => '7744001',
+            'credit_limit_mvr' => 2000,
+        ])->assertCreated();
+        $shop = Customer::findOrFail($res->json('trade_account.customer_id'));
+        $this->assertTrue((bool) $shop->is_shop);
+        $this->assertTrue($res->json('trade_account.customer.is_shop'));
+
+        // Not in the customer list, nor in the till's search, nor counted as a customer.
+        $names = collect($this->getJson('/api/admin/customers?search=Hidden')->assertOk()->json('data'))->pluck('name');
+        $this->assertNotContains('Hidden Mart', $names);
+        $found = collect($this->getJson('/api/customers/search?q=Hidden')->json('data'))->pluck('name');
+        $this->assertNotContains('Hidden Mart', $found);
+        $this->assertSame(Customer::count() - 1, Customer::people()->count());
+
+        // Its money is still listed with everyone's, marked as a shop.
+        $row = collect($this->getJson('/api/admin/customers/credit-accounts?q=Hidden')->json('data'))->firstWhere('id', $shop->id);
+        $this->assertNotNull($row);
+        $this->assertTrue($row['is_shop']);
+        $this->assertSame($res->json('trade_account.id'), $row['trade_account_id']);
+
+        // A rename on the shop's page reaches the record underneath.
+        $this->patchJson('/api/admin/trade-accounts/' . $res->json('trade_account.id'), ['shop_name' => 'Renamed Mart'])->assertOk();
+        $this->assertSame('Renamed Mart', $shop->fresh()->name);
+
+        // A person who buys from us and also has a shop stays a customer.
+        $this->assertFalse((bool) $this->customer->fresh()->is_shop);
+    }
 }

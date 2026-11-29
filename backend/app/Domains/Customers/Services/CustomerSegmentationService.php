@@ -63,7 +63,7 @@ final class CustomerSegmentationService
             throw new InvalidArgumentException("Unknown segment: {$slug}");
         }
 
-        $query = Customer::query();
+        $query = Customer::people();
         $this->ensurePaidStatsJoin($query);
         $this->applySegmentFilter($query, $slug);
 
@@ -108,7 +108,7 @@ final class CustomerSegmentationService
             return 0;
         }
 
-        $query = Customer::query();
+        $query = Customer::people();
         $this->ensurePaidStatsJoin($query);
         $this->applySegmentFilter($query, $slug);
 
@@ -148,7 +148,7 @@ final class CustomerSegmentationService
 
     private function baseCustomerQuery(): Builder
     {
-        $query = Customer::query()->select('customers.*');
+        $query = Customer::people()->select('customers.*');
         $this->ensurePaidStatsJoin($query);
 
         return $query

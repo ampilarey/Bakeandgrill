@@ -108,7 +108,9 @@ final class CreditAccountsService
             ->groupBy('customer_id')
             ->pluck('at', 'customer_id');
 
-        $data = $rows->map(function (Customer $c) use ($overdue, $openCounts, $lastPaid, $lastCharged): array {
+        $shops = $ids->isEmpty() ? collect() : \App\Models\TradeAccount::query()->whereIn('customer_id', $ids)->pluck('id', 'customer_id');
+
+        $data = $rows->map(function (Customer $c) use ($overdue, $openCounts, $lastPaid, $lastCharged, $shops): array {
             $o = $overdue[$c->id] ?? null;
             $balance = (int) $c->credit_balance_laar;
 
@@ -131,6 +133,9 @@ final class CreditAccountsService
                 'last_paid_at' => $lastPaid[$c->id] ?? null,
                 'last_charged_at' => $lastCharged[$c->id] ?? null,
                 'approved_at' => $c->credit_approved_at?->toDateString(),
+                // A wholesale shop: its money is listed here with everyone's, and it is managed under Wholesale.
+                'is_shop' => (bool) $c->is_shop,
+                'trade_account_id' => $shops[$c->id] ?? null,
             ];
         })->values()->all();
 

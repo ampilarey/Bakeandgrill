@@ -34,7 +34,7 @@ class TradeAccountController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = TradeAccount::query()
-            ->with(['customer:id,name,phone,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar'])
+            ->with(['customer:id,name,phone,is_shop,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar'])
             ->orderBy('shop_name');
 
         if ($request->filled('search')) {
@@ -72,7 +72,7 @@ class TradeAccountController extends Controller
     public function show(int $id): JsonResponse
     {
         $account = TradeAccount::with([
-            'customer:id,name,phone,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days',
+            'customer:id,name,phone,is_shop,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days',
         ])->findOrFail($id);
 
         return response()->json([
@@ -98,6 +98,10 @@ class TradeAccountController extends Controller
                 ['phone' => MaldivesPhone::normalize($extra['new_customer_phone'])],
                 ['name' => (string) $request->input('shop_name'), 'loyalty_points' => 0, 'tier' => 'bronze', 'is_active' => true],
             );
+            // A record made here is the shop and nothing else: it stays out of the customer screens.
+            if ($customer->wasRecentlyCreated) {
+                $customer->forceFill(['is_shop' => true])->save();
+            }
             $request->merge(['customer_id' => $customer->id]);
         }
 
@@ -121,7 +125,7 @@ class TradeAccountController extends Controller
                 $account->payment_terms_days,
             );
         }
-        $account->load('customer:id,name,phone,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days');
+        $account->load('customer:id,name,phone,is_shop,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days');
 
         return response()->json([
             'trade_account' => $this->formatAccount($account, detailed: true),
@@ -155,7 +159,11 @@ class TradeAccountController extends Controller
         unset($validated['customer_id']);
 
         $account->update($validated);
-        $account->load('customer:id,name,phone,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days');
+        // A shop-only record carries the shop's name, so a rename reaches its bills and texts.
+        if (isset($validated['shop_name'])) {
+            Customer::query()->whereKey($account->customer_id)->where('is_shop', true)->update(['name' => $validated['shop_name']]);
+        }
+        $account->load('customer:id,name,phone,is_shop,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days');
 
         return response()->json([
             'trade_account' => $this->formatAccount($account, detailed: true),
@@ -165,7 +173,7 @@ class TradeAccountController extends Controller
     public function deactivate(Request $request, int $id): JsonResponse
     {
         $account = TradeAccount::with([
-            'customer:id,name,phone,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days',
+            'customer:id,name,phone,is_shop,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days',
         ])->findOrFail($id);
 
         // Wholesale audit, 2026-09-26: a shop that still owes money, or
@@ -404,6 +412,7 @@ class TradeAccountController extends Controller
                 'id' => $customer->id,
                 'name' => $customer->name,
                 'phone' => $customer->phone,
+                'is_shop' => (bool) $customer->is_shop,
                 'credit_enabled' => (bool) $customer->credit_enabled,
                 'credit_status' => $customer->credit_status,
                 'credit_limit_laar' => $customer->credit_limit_laar,

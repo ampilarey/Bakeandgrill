@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { SeeAlso } from '../components/SeeAlso';
 import {
   fetchCreditAccounts,
@@ -7,6 +8,7 @@ import {
   updateCustomerCredit,
   type CreditAccountFilter,
   type CreditAccountRow,
+  type CreditAccountShop,
   type CreditAccountsTotals,
 } from '../api';
 import {
@@ -46,6 +48,16 @@ const STATUS: Record<CreditAccountRow['status'], { label: string; color: string 
 };
 
 const money = (v: number) => `MVR ${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** A wholesale shop on the list: its money is here with everyone's, and it is managed under Wholesale. */
+function shopMark(row: CreditAccountRow & CreditAccountShop) {
+  if (!row.is_shop && !row.trade_account_id) return null;
+  return (
+    <Link to={row.trade_account_id ? `/wholesale/${row.trade_account_id}` : '/wholesale'} style={{ marginLeft: 8, textDecoration: 'none' }}>
+      <Badge color="brown" label="Shop: see Wholesale" />
+    </Link>
+  );
+}
 
 function daysOverdue(iso: string | null): number {
   if (!iso) return 0;
@@ -287,7 +299,7 @@ export function CreditAccountsPage() {
             <div key={row.id} data-testid="credit-account-card" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 14, padding: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: 15 }}>{row.name}</div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{row.name}{shopMark(row)}</div>
                   <div style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>{row.phone ?? 'No phone'}{row.sms_opt_out ? ' · no offer texts' : ''}</div>
                 </div>
                 <Badge color={STATUS[row.status].color} label={STATUS[row.status].label} />
@@ -320,7 +332,7 @@ export function CreditAccountsPage() {
               {rows.map((row) => (
                 <tr key={row.id} data-testid="credit-account-row">
                   <td style={TD}>
-                    <div style={{ fontWeight: 700 }}>{row.name}</div>
+                    <div style={{ fontWeight: 700 }}>{row.name}{shopMark(row)}</div>
                     <div style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{row.phone ?? 'No phone'}{row.sms_opt_out ? ' · no offer texts' : ''}</div>
                   </td>
                   <td style={TD}><Badge color={STATUS[row.status].color} label={STATUS[row.status].label} /></td>

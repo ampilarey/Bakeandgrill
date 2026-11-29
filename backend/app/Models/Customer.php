@@ -36,6 +36,7 @@ class Customer extends Model implements AuthenticatableContract
         'preferences',
         'preferred_language',
         'is_active',
+        'is_shop',
         'last_login_at',
         'last_order_at',
         'sms_opt_out',
@@ -73,6 +74,8 @@ class Customer extends Model implements AuthenticatableContract
      */
     protected $hidden = [
         'password',
+        // A wholesale shop's record (owner, 2026-11-30): staff screens say so explicitly.
+        'is_shop',
         // Staff only (owner, 2026-11-29): how many orders they did not come for.
         'no_show_count',
         'internal_notes',
@@ -93,6 +96,7 @@ class Customer extends Model implements AuthenticatableContract
         'is_profile_complete' => 'boolean',
         'loyalty_points' => 'integer',
         'is_active' => 'boolean',
+        'is_shop' => 'boolean',
         'last_login_at' => 'datetime',
         'last_order_at' => 'datetime',
         'date_of_birth' => 'date',
@@ -204,6 +208,16 @@ class Customer extends Model implements AuthenticatableContract
     public function creditApprovedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'credit_approved_by');
+    }
+
+    /**
+     * People who buy from us: every customer screen, count, search and marketing list reads
+     * through this, so a record that is only a wholesale shop is left out (owner, 2026-11-30).
+     * Money sums and anything that works on one known record do not use it.
+     */
+    public function scopePeople(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where($query->qualifyColumn('is_shop'), false);
     }
 
     public function tradeAccount(): \Illuminate\Database\Eloquent\Relations\HasOne
