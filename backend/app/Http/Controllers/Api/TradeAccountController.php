@@ -325,26 +325,62 @@ class TradeAccountController extends Controller
     {
         $account = TradeAccount::findOrFail($id);
 
+        // One row per thing that can be sent: a dish, or each size of a dish with sizes (owner,
+        // 2026-11-30: "Search option. Category ect"), with its section so the list can be filtered.
         $items = Item::query()
             ->where('is_active', true)
+            ->with([
+                'category:id,name,parent_id',
+                'category.parent:id,name',
+                'variants' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'),
+            ])
             ->orderBy('name')
-            ->limit(500)
-            ->get(['id', 'name', 'sku', 'base_price', 'wholesale_price_laar']);
+            ->limit(1000)
+            ->get(['id', 'name', 'sku', 'base_price', 'wholesale_price_laar', 'category_id', 'has_variants']);
 
-        $rows = $items->map(function (Item $item) use ($account) {
-            $resolved = $this->priceResolver->resolve($account, $item);
+        // The shop's own rows, keyed "item:size" (0 for the dish), so a row says which one applied.
+        $entries = TradePriceListEntry::query()
+            ->where('trade_account_id', $account->id)
+            ->where('is_active', true)
+            ->get()
+            ->keyBy(fn (TradePriceListEntry $e) => $e->item_id . ':' . ($e->variant_id ?? 0));
 
-            return [
-                'item_id' => $item->id,
-                'item_name' => $item->name,
-                'sku' => $item->sku,
-                'variant_id' => null,
-                ...$resolved->toArray(),
-                'has_account_entry' => $resolved->source === 'account_list',
-                'retail_laar' => $item->base_price !== null ? (int) round(((float) $item->base_price) * 100) : null,
-                'item_wholesale_price_laar' => $item->wholesale_price_laar,
-            ];
-        });
+        $rows = [];
+        foreach ($items as $item) {
+            $cat = $item->category;
+            $section = $cat ? ($cat->parent ? $cat->parent->name . ' › ' . $cat->name : $cat->name) : null;
+            $sizes = $item->has_variants ? $item->variants : collect();
+            $targets = $sizes->isEmpty() ? [null] : $sizes->all();
+            foreach ($targets as $variant) {
+                $resolved = $this->priceResolver->resolve($account, $item, $variant);
+                $own = $entries->get($item->id . ':' . ($variant?->id ?? 0));
+                $dish = $variant !== null ? $entries->get($item->id . ':0') : null;
+                $retail = $variant !== null ? (float) $variant->price : ($item->base_price !== null ? (float) $item->base_price : null);
+
+                $rows[] = [
+                    'item_id' => $item->id,
+                    'item_name' => $item->name,
+                    'sku' => $item->sku,
+                    'variant_id' => $variant?->id,
+                    'variant_name' => $variant?->name,
+                    'category_id' => $item->category_id,
+                    'category_name' => $section,
+                    ...$resolved->toArray(),
+                    'has_account_entry' => $resolved->source === 'account_list',
+                    // The shop's own row for exactly this dish or size (Change / Clear act on it).
+                    'entry_id' => $own?->id,
+                    'entry' => $own ? [
+                        'commission_bp' => $own->commission_bp,
+                        'commission_laar' => $own->commission_laar,
+                        'price_laar' => (int) $own->price_laar,
+                    ] : null,
+                    // A size priced by the dish's own row for this shop.
+                    'from_dish_entry' => $own === null && $dish !== null,
+                    'retail_laar' => $retail !== null ? (int) round($retail * 100) : null,
+                    'item_wholesale_price_laar' => $variant?->wholesale_price_laar ?? $item->wholesale_price_laar,
+                ];
+            }
+        }
 
         return response()->json(['data' => $rows]);
     }

@@ -71,6 +71,15 @@ export type ResolvedTradePriceRow = {
   commission_laar?: number | null;
   retail_laar?: number | null;
   has_account_entry: boolean;
+  variant_name?: string | null;
+  category_id?: number | null;
+  /** "Frozen › Momo" */
+  category_name?: string | null;
+  /** The shop's own row for exactly this dish or size. */
+  entry_id?: number | null;
+  entry?: { commission_bp: number | null; commission_laar: number | null; price_laar: number } | null;
+  /** A size priced by the dish's own row for this shop. */
+  from_dish_entry?: boolean;
   item_wholesale_price_laar: number | null;
 };
 

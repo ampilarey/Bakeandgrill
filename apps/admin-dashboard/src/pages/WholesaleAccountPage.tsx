@@ -2,26 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { ShopNowCard } from '../components/wholesale/ShopNowCard';
+import { ItemRates } from '../components/wholesale/ItemRates';
 import {
-  PageHeader, PageShell, TableCard, Badge, Btn, Modal, ModalActions,
+  PageHeader, PageShell, Btn,
   EmptyState, Spinner, ErrorMsg, Input,
 } from '../components/SharedUI';
 import {
-  createTradePrice,
   deactivateTradeAccount,
-  deleteTradePrice,
-  fetchAdminItems,
-  fetchResolvedTradePrices,
   fetchTradeAccount,
-  fetchTradePrices,
   updateCustomerCredit,
   updateTradeAccount,
-  type MenuItem,
-  type ResolvedTradePriceRow,
   type TradeAccount,
   type TradeBillingCycle,
   type TradeMissingPolicy,
-  type TradePriceSource,
   type TradeSettlementMode,
 } from '../api';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
@@ -62,13 +55,6 @@ const WEEKDAY_LABEL: Record<string, string> = {
   friday: 'Fri', saturday: 'Sat', sunday: 'Sun',
 };
 
-const SOURCE_LABEL: Record<TradePriceSource, string> = {
-  account_list: 'set for this item',
-  item_wholesale: 'standard wholesale',
-  retail_discount: 'shop\'s usual rate',
-  none: 'no price',
-};
-
 function formatMvrFromLaar(laar: number | null | undefined): string {
   if (laar == null) return '—';
   return `MVR ${(laar / 100).toFixed(2)}`;
@@ -83,24 +69,12 @@ export default function WholesaleAccountPage() {
   const canManagePrices = can('trade.manage_prices');
 
   const [account, setAccount] = useState<TradeAccount | null>(null);
-  const [resolved, setResolved] = useState<ResolvedTradePriceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
 
-  const [priceOpen, setPriceOpen] = useState(false);
-  const [itemSearch, setItemSearch] = useState('');
-  const [itemResults, setItemResults] = useState<MenuItem[]>([]);
-  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
-  const [priceMvr, setPriceMvr] = useState('');
   const [limitMvr, setLimitMvr] = useState('');
-  // An item's own rate for this shop (owner, 2026-11-30: "Shops takes different rates for different items").
-  const [rateKind, setRateKind] = useState<'rate' | 'amount' | 'price'>('rate');
-  const [keepMvr, setKeepMvr] = useState('');
-  const [ratePct, setRatePct] = useState('');
-  const [priceError, setPriceError] = useState('');
-  const [priceSaving, setPriceSaving] = useState(false);
 
   usePageTitle(account?.shop_name ?? 'Trade account');
 
@@ -109,12 +83,8 @@ export default function WholesaleAccountPage() {
     setLoading(true);
     setError('');
     try {
-      const [acct, prices] = await Promise.all([
-        fetchTradeAccount(accountId),
-        fetchResolvedTradePrices(accountId),
-      ]);
+      const acct = await fetchTradeAccount(accountId);
       setAccount(acct.trade_account);
-      setResolved(prices.data ?? []);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -125,19 +95,6 @@ export default function WholesaleAccountPage() {
   useEffect(() => {
     void load();
   }, [accountId]);
-
-  useEffect(() => {
-    if (!itemSearch.trim()) {
-      setItemResults([]);
-      return;
-    }
-    const t = setTimeout(() => {
-      void fetchAdminItems({ search: itemSearch.trim(), per_page: 8 }).then((res) => {
-        setItemResults(res.data ?? []);
-      }).catch(() => setItemResults([]));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [itemSearch]);
 
   const patch = async (partial: Parameters<typeof updateTradeAccount>[1]) => {
     if (!account) return;
@@ -199,61 +156,6 @@ export default function WholesaleAccountPage() {
     }
   };
 
-  const handleAddPrice = async () => {
-    if (!account || !selectedItem) {
-      setPriceError('Pick a menu item.');
-      return;
-    }
-    const pct = Number(ratePct);
-    const mvr = Number(priceMvr);
-    if (rateKind === 'rate' && (ratePct.trim() === '' || Number.isNaN(pct) || pct < 0 || pct > 100)) {
-      setPriceError('Type the commission as a percentage, 0 to 100.');
-      return;
-    }
-    const keep = Number(keepMvr);
-    if (rateKind === 'amount' && (keepMvr.trim() === '' || Number.isNaN(keep) || keep < 0)) {
-      setPriceError('Type the amount the shop keeps on each one, in MVR.');
-      return;
-    }
-    if (rateKind === 'price' && (priceMvr.trim() === '' || Number.isNaN(mvr) || mvr < 0)) {
-      setPriceError('Enter a price in MVR (0 is allowed).');
-      return;
-    }
-    setPriceSaving(true);
-    setPriceError('');
-    try {
-      await createTradePrice(account.id, rateKind === 'rate'
-        ? { item_id: selectedItem.id, commission_bp: Math.round(pct * 100) }
-        : rateKind === 'amount'
-          ? { item_id: selectedItem.id, commission_laar: Math.round(keep * 100) }
-          : { item_id: selectedItem.id, price_laar: Math.round(mvr * 100) });
-      setKeepMvr('');
-      setPriceOpen(false);
-      setSelectedItem(null);
-      setPriceMvr('');
-      setRatePct('');
-      setItemSearch('');
-      await load();
-    } catch (e) {
-      setPriceError((e as Error).message);
-    } finally {
-      setPriceSaving(false);
-    }
-  };
-
-  const handleRemoveAccountPrice = async (itemId: number) => {
-    if (!account || !canManagePrices) return;
-    try {
-      const list = await fetchTradePrices(account.id);
-      const entry = list.data.find((e) => e.item_id === itemId && e.variant_id == null);
-      if (!entry) return;
-      if (!window.confirm('Remove what is set for this item? The shop’s usual commission, or the standard wholesale price, will apply instead.')) return;
-      await deleteTradePrice(account.id, entry.id);
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
 
   const toggleDay = (day: string) => {
     if (!account || !canManageAccounts) return;
@@ -588,165 +490,11 @@ export default function WholesaleAccountPage() {
         </section>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
-        <div>
-          <h2 style={{ ...sectionTitle, margin: 0 }}>Rates by item</h2>
-          <p style={{ ...helpStyle, margin: '4px 0 0' }}>
-            What this shop pays you for each item. An item with no rate of its own uses the shop&apos;s usual commission above.
-          </p>
-        </div>
-        {canManagePrices && (
-          <Btn onClick={() => setPriceOpen(true)}>Set an item&apos;s rate</Btn>
-        )}
-      </div>
-
-      <TableCard>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr>
-              {['Item', 'Shop pays you', 'Shop keeps', 'From', ''].map((h) => (
-                <th
-                  key={h || 'actions'}
-                  style={{
-                    padding: '10px 16px',
-                    textAlign: 'left',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--color-text-muted)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    borderBottom: '1px solid var(--color-border)',
-                  }}
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {resolved.length === 0 ? (
-              <tr>
-                <td colSpan={5}>
-                  <EmptyState>No active menu items to price.</EmptyState>
-                </td>
-              </tr>
-            ) : resolved.map((row) => (
-              <tr key={`${row.item_id}-${row.variant_id ?? 'base'}`} style={{ borderBottom: '1px solid var(--color-border-light)' }}>
-                <td style={{ padding: '12px 16px', fontSize: 13, fontWeight: 600 }}>
-                  {row.item_name}
-                  {row.sku && (
-                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', fontWeight: 400 }}>{row.sku}</div>
-                  )}
-                </td>
-                <td style={{ padding: '12px 16px', fontSize: 13 }}>
-                  {row.found ? formatMvrFromLaar(row.price_laar) : (
-                    <span style={{ color: 'var(--color-danger)' }}>No price</span>
-                  )}
-                </td>
-                <td style={{ padding: '12px 16px', fontSize: 13, whiteSpace: 'nowrap' }}>
-                  {keeps(row)}
-                </td>
-                <td style={{ padding: '12px 16px' }}>
-                  <SourceBadge source={row.source} />
-                </td>
-                <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                  {canManagePrices && row.has_account_entry && (
-                    <Btn small variant="danger-outline" onClick={() => void handleRemoveAccountPrice(row.item_id)}>
-                      Clear
-                    </Btn>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableCard>
-
-      {priceOpen && (
-        <Modal title="Set an item’s rate for this shop" onClose={() => setPriceOpen(false)}>
-          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-            For this shop and this item only. It replaces the shop&apos;s usual commission and the standard wholesale price.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Field label="Menu item">
-              {selectedItem ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <strong style={{ flex: 1 }}>{selectedItem.name}</strong>
-                  <Btn variant="secondary" onClick={() => setSelectedItem(null)}>Change</Btn>
-                </div>
-              ) : (
-                <>
-                  <Input
-                    value={itemSearch}
-                    onChange={setItemSearch}
-                    placeholder="Search menu…"
-                  />
-                  {itemResults.length > 0 && (
-                    <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, border: '1px solid var(--color-border)', borderRadius: 8 }}>
-                      {itemResults.map((item) => (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            onClick={() => { setSelectedItem(item); setItemSearch(''); setItemResults([]); }}
-                            style={{
-                              width: '100%',
-                              textAlign: 'left',
-                              padding: '10px 12px',
-                              border: 'none',
-                              background: 'transparent',
-                              cursor: 'pointer',
-                              fontSize: 13,
-                              color: 'var(--color-text)',
-                            }}
-                          >
-                            {item.name}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
-            </Field>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Btn small variant={rateKind === 'rate' ? 'primary' : 'secondary'} aria-pressed={rateKind === 'rate'} onClick={() => setRateKind('rate')}>A commission (%)</Btn>
-              <Btn small variant={rateKind === 'amount' ? 'primary' : 'secondary'} aria-pressed={rateKind === 'amount'} onClick={() => setRateKind('amount')}>An amount each (MVR)</Btn>
-              <Btn small variant={rateKind === 'price' ? 'primary' : 'secondary'} aria-pressed={rateKind === 'price'} onClick={() => setRateKind('price')}>A fixed price</Btn>
-            </div>
-            {rateKind === 'rate' ? (
-              <Field label="Commission the shop keeps on this item (%)">
-                <Input type="number" min={0} max={100} step="0.5" value={ratePct} onChange={setRatePct} placeholder="e.g. 20" />
-                <p style={helpStyle}>
-                  {selectedItem && ratePct.trim() !== '' && !Number.isNaN(Number(ratePct))
-                    ? `Sells for MVR ${Number(selectedItem.base_price).toFixed(2)}: the shop keeps MVR ${(Number(selectedItem.base_price) * Number(ratePct) / 100).toFixed(2)} and pays you MVR ${(Number(selectedItem.base_price) * (1 - Number(ratePct) / 100)).toFixed(2)}.`
-                    : 'Worked out from the item’s selling price, so it follows a price change. Each size uses its own price.'}
-                </p>
-              </Field>
-            ) : rateKind === 'amount' ? (
-              <Field label="What the shop keeps on each one sold (MVR)">
-                <Input type="number" min={0} step="0.01" value={keepMvr} onChange={setKeepMvr} placeholder="e.g. 5" />
-                <p style={helpStyle}>
-                  {selectedItem && keepMvr.trim() !== '' && !Number.isNaN(Number(keepMvr))
-                    ? `Sells for MVR ${Number(selectedItem.base_price).toFixed(2)}: the shop keeps MVR ${Number(keepMvr).toFixed(2)} and pays you MVR ${Math.max(0, Number(selectedItem.base_price) - Number(keepMvr)).toFixed(2)}.`
-                    : 'A pack that sells for 65 with 5 here: the shop pays you 60. It follows the selling price.'}
-                </p>
-              </Field>
-            ) : (
-              <Field label="What the shop pays you for one (MVR)">
-                <Input type="number" min={0} step="0.01" value={priceMvr} onChange={setPriceMvr} placeholder="0.00" />
-                <p style={helpStyle}>Stays the same when the selling price changes.</p>
-              </Field>
-            )}
-            {priceError && <ErrorMsg message={priceError} />}
-          </div>
-          <ModalActions>
-            <Btn variant="secondary" onClick={() => setPriceOpen(false)}>Cancel</Btn>
-            <Btn onClick={() => void handleAddPrice()} disabled={priceSaving}>
-              {priceSaving ? 'Saving…' : 'Save'}
-            </Btn>
-          </ModalActions>
-        </Modal>
-      )}
+      <ItemRates
+        accountId={account.id}
+        canManage={canManagePrices}
+        usualPercent={account.default_discount_bp != null ? account.default_discount_bp / 100 : null}
+      />
     </PageShell>
   );
 }
@@ -767,27 +515,6 @@ function Row({ label, value }: { label: string; value: string }) {
       <dd style={{ margin: 0, fontWeight: 600 }}>{value}</dd>
     </div>
   );
-}
-
-/** What the shop keeps on a row: its rate, or the gap between the selling price and a fixed price. */
-function keeps(row: ResolvedTradePriceRow): string {
-  if (!row.found) return '—';
-  if (row.commission_laar != null) return `MVR ${(row.commission_laar / 100).toFixed(2)} each`;
-  if (row.commission_percent != null) return `${row.commission_percent}%`;
-  if (row.retail_laar && row.price_laar != null && row.retail_laar > 0) {
-    const gap = row.retail_laar - row.price_laar;
-    return `MVR ${(gap / 100).toFixed(2)} (${Math.round((gap / row.retail_laar) * 100)}%)`;
-  }
-  return '—';
-}
-
-function SourceBadge({ source }: { source: TradePriceSource }) {
-  const color =
-    source === 'account_list' ? 'green'
-      : source === 'item_wholesale' ? 'orange'
-        : source === 'retail_discount' ? 'gray'
-          : 'red';
-  return <Badge color={color}>{SOURCE_LABEL[source]}</Badge>;
 }
 
 const sectionTitle: React.CSSProperties = {

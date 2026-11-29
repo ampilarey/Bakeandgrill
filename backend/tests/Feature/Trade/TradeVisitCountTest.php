@@ -349,4 +349,27 @@ class TradeVisitCountTest extends TestCase
         $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
         $policy->validate($this->owner, 65000, 5000, 'Made up', null);
     }
+
+    public function test_rates_by_item_lists_each_size_with_its_section(): void
+    {
+        $this->item->update(['has_variants' => true, 'wholesale_price_laar' => null]);
+        $small = $this->item->variants()->create(['name' => 'Small', 'price' => 60, 'is_active' => true, 'sort_order' => 0]);
+        $this->item->variants()->create(['name' => 'Large', 'price' => 110, 'is_active' => true, 'sort_order' => 1]);
+        $this->postJson("/api/admin/trade-accounts/{$this->account->id}/prices", [
+            'item_id' => $this->item->id, 'variant_id' => $small->id, 'commission_laar' => 500,
+        ])->assertCreated();
+
+        $rows = collect($this->getJson("/api/admin/trade-accounts/{$this->account->id}/resolved-prices")->assertOk()->json('data'))
+            ->where('item_id', $this->item->id)->keyBy('variant_name');
+
+        $this->assertCount(2, $rows);
+        $this->assertSame('Trade', $rows['Small']['category_name']);
+        $this->assertSame(5500, $rows['Small']['price_laar']);
+        $this->assertSame(500, $rows['Small']['entry']['commission_laar']);
+        $this->assertNotNull($rows['Small']['entry_id']);
+        // The other size follows the shop's usual 10%.
+        $this->assertNull($rows['Large']['entry_id']);
+        $this->assertSame(9900, $rows['Large']['price_laar']);
+        $this->assertSame(11000, $rows['Large']['retail_laar']);
+    }
 }
