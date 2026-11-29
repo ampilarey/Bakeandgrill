@@ -83,6 +83,8 @@ Route::middleware(['auth:sanctum', 'staff.token'])->prefix('trade/deliveries')->
     Route::middleware('permission:trade.view')->group(function () {
         Route::get('/', [TradeDeliveryController::class, 'index']);
         Route::get('/{id}', [TradeDeliveryController::class, 'show'])->whereNumber('id');
+        Route::get('/holdings', [TradeDeliveryController::class, 'holdings']);
+        Route::get('/{id}/note', [TradeDeliveryController::class, 'note'])->whereNumber('id');
     });
 
     Route::middleware('permission:trade.dispatch')->group(function () {

@@ -8,10 +8,16 @@ import { SortFilterHead, useSortFilter } from '../components/TableControls';
 import { DeliveryBoxLabelModal } from '../components/labels/LabelModals';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
 import {
+  cancelTradeDelivery,
+  fetchDeliveryNote,
   fetchTradeDeliveries,
   fetchTradeDelivery,
   type TradeDelivery,
 } from '../api';
+import { ConfirmDialog, useConfirmDialog } from '../components/SharedUI';
+import { CountDeliveryModal } from '../components/wholesale/CountDeliveryModal';
+import { SendToShopModal } from '../components/wholesale/SendToShopModal';
+import { openDeliveryNote } from '../components/wholesale/count';
 import { inputFont } from '../utils/cssVars';
 
 function mvr(laar: number | null | undefined): string {
@@ -21,8 +27,8 @@ function mvr(laar: number | null | undefined): string {
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft',
-  dispatched: 'Out with shop',
-  reconciled: 'Reconciled',
+  dispatched: 'At the shop',
+  reconciled: 'Counted',
   cancelled: 'Cancelled',
 };
 
@@ -36,16 +42,21 @@ function DeliveryList() {
   usePageTitle('Wholesale deliveries');
   const [rows, setRows] = useState<TradeDelivery[]>([]);
   // Label Hub: the box label for a delivery (owner, 2026-10-04).
-  const { can } = useCurrentUserPermissions();
+  const { can, user } = useCurrentUserPermissions();
   const canLabel = can('labels.print') || can('labels.manage');
   const [boxFor, setBoxFor] = useState<number | null>(null);
+  // Send and count from Admin, on a phone too (wholesale audit, 2026-11-30).
+  const isOwner = (user as { role?: string } | null)?.role === 'owner';
+  const [sendOpen, setSendOpen] = useState(false);
+  const [countId, setCountId] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
   const deliveryCtl = useSortFilter(rows, [
     { key: 'delivery', label: 'Delivery', get: (d) => d.delivery_number },
     { key: 'shop', label: 'Shop', get: (d) => d.shop_name },
     { key: 'status', label: 'Status', kind: 'select', get: (d) => STATUS_LABEL[d.status] ?? d.status },
     { key: 'sent', label: 'Sent', kind: 'number', get: (d) => d.lines_count },
     { key: 'value', label: 'Value', kind: 'number', get: (d) => Number(d.stamped_value_laar) / 100 },
-    { key: 'flags', label: 'Flags', kind: 'select', get: (d) => [d.has_mismatch ? 'Mismatch' : '', d.self_reconciled ? 'Self-reconciled' : ''].filter(Boolean).join(' ') },
+    { key: 'flags', label: 'Flags', kind: 'select', get: (d) => [d.has_mismatch ? 'Mismatch' : '', d.self_reconciled ? 'Counted by sender' : ''].filter(Boolean).join(' ') },
   ], 'wholesale-deliveries');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -77,9 +88,11 @@ function DeliveryList() {
       <PageHeader
         section="Manage"
         title="Deliveries"
-        subtitle="What we sent to shops — money is not charged until invoicing later"
+        subtitle="What we sent to shops. A shop is billed only for what a count says it sold"
+        action={can('trade.dispatch') ? <Btn onClick={() => setSendOpen(true)}>Send to a shop</Btn> : undefined}
       />
       {error && <ErrorMsg message={error} />}
+      {notice && <div role="status" style={{ marginBottom: 12, padding: 10, borderRadius: 10, fontSize: 13, background: 'color-mix(in srgb, var(--color-success) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--color-success) 35%, transparent)' }}>{notice}</div>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 16, alignItems: 'center' }}>
         <Input
           value={search}
@@ -94,12 +107,12 @@ function DeliveryList() {
           style={inputFont(selectStyle)}
         >
           <option value="">All statuses</option>
-          <option value="dispatched">Out with shop</option>
-          <option value="reconciled">Reconciled</option>
+          <option value="dispatched">At the shop</option>
+          <option value="reconciled">Counted</option>
           <option value="cancelled">Cancelled</option>
         </select>
         <label style={{ fontSize: 13, color: 'var(--color-text-secondary)', display: 'flex', gap: 8, alignItems: 'center' }}>
-          Unreconciled &gt;
+          Not counted for &gt;
           <Input
             type="number"
             min={1}
@@ -140,12 +153,18 @@ function DeliveryList() {
                     )}
                   </td>
                   <td style={tdStyle}>{d.shop_name ?? '—'}</td>
-                  <td style={tdStyle}><Badge color={statusColor(d.status)}>{STATUS_LABEL[d.status] ?? d.status}</Badge></td>
+                  <td style={tdStyle}>
+                    <Badge color={statusColor(d.status)}>{STATUS_LABEL[d.status] ?? d.status}</Badge>
+                    {d.status === 'dispatched' && can('trade.reconcile') && (
+                      <div style={{ marginTop: 6 }}><Btn small onClick={() => setCountId(d.id)}>Count</Btn></div>
+                    )}
+                  </td>
                   <td style={tdStyle}>{d.lines_count ?? '—'} lines</td>
                   <td style={tdStyle}>{mvr(d.stamped_value_laar)}</td>
                   <td style={tdStyle}>
                     {d.has_mismatch && <Badge color="orange">Mismatch</Badge>}
-                    {d.self_reconciled && <Badge color="gray">Self-reconciled</Badge>}
+                    {d.self_reconciled && <Badge color="gray">Counted by sender</Badge>}
+                    {d.carried_from_id != null && <Badge color="brown">Left after a count</Badge>}
                   </td>
                 </tr>
               ))}
@@ -154,6 +173,18 @@ function DeliveryList() {
         </TableCard>
       )}
       {boxFor != null && <DeliveryBoxLabelModal deliveryId={boxFor} onClose={() => setBoxFor(null)} />}
+      {sendOpen && <SendToShopModal canOverride={isOwner} onClose={() => setSendOpen(false)} onSent={() => { void load(); }} />}
+      {countId != null && (
+        <CountDeliveryModal
+          deliveryId={countId}
+          onClose={() => setCountId(null)}
+          onDone={(d, still) => {
+            setCountId(null);
+            setNotice(`${d.delivery_number} counted.${still > 0 ? ` ${still} still at the shop, to count next visit.` : ''}${d.has_mismatch ? ' Some pieces were not accounted for.' : ''}`);
+            void load();
+          }}
+        />
+      )}
     </PageShell>
   );
 }
@@ -166,13 +197,25 @@ function DeliveryDetail({ id }: { id: number }) {
   const [boxOpen, setBoxOpen] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [counting, setCounting] = useState(false);
+  const { state: dlg, ask, close: closeDlg } = useConfirmDialog();
 
-  useEffect(() => {
-    void fetchTradeDelivery(id)
-      .then((res) => setDelivery(res.delivery))
-      .catch((e) => setError((e as Error).message))
-      .finally(() => setLoading(false));
-  }, [id]);
+  const load = () => fetchTradeDelivery(id)
+    .then((res) => setDelivery(res.delivery))
+    .catch((e) => setError((e as Error).message))
+    .finally(() => setLoading(false));
+
+  useEffect(() => { void load(); }, [id]);
+
+  const cancel = async () => {
+    setError('');
+    try {
+      const res = await cancelTradeDelivery(id);
+      setDelivery(res.delivery);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
 
   if (loading) return <PageShell><Spinner /></PageShell>;
   if (!delivery) {
@@ -194,6 +237,24 @@ function DeliveryDetail({ id }: { id: number }) {
         title={delivery.delivery_number}
         subtitle={`${delivery.shop_name ?? 'Shop'} · ${STATUS_LABEL[delivery.status] ?? delivery.status}`}
       />
+      {delivery.carried_from_id != null && (
+        <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+          These were left at the shop after{' '}
+          <Link to={`/wholesale/deliveries/${delivery.carried_from_id}`} style={{ color: 'var(--color-primary)' }}>an earlier count</Link>
+          {delivery.first_sent_at ? `. First sent ${new Date(delivery.first_sent_at).toLocaleDateString()}.` : '.'}
+        </p>
+      )}
+      <div style={{ marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {delivery.status === 'dispatched' && can('trade.reconcile') && <Btn onClick={() => setCounting(true)}>Count</Btn>}
+        <Btn variant="secondary" onClick={() => void openDeliveryNote(delivery.id, fetchDeliveryNote).catch((e) => setError((e as Error).message))}>Delivery note (PDF)</Btn>
+        {delivery.status === 'dispatched' && delivery.carried_from_id == null && can('trade.dispatch') && (
+          <Btn variant="danger-outline" onClick={() => ask({ message: `Cancel ${delivery.delivery_number}? Everything on it goes back into your stock. Only do this when the goods never reached the shop.`, confirmLabel: 'Cancel the delivery', danger: true, onConfirm: () => void cancel() })}>Cancel this delivery</Btn>
+        )}
+      </div>
+      {counting && (
+        <CountDeliveryModal deliveryId={delivery.id} onClose={() => setCounting(false)} onDone={(d) => { setCounting(false); setDelivery(d); }} />
+      )}
+      <ConfirmDialog state={dlg} close={closeDlg} />
       {canLabel && (
         <div style={{ marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Btn variant="secondary" onClick={() => setBoxOpen(true)}>Print box label</Btn>
@@ -207,15 +268,15 @@ function DeliveryDetail({ id }: { id: number }) {
       {error && <ErrorMsg message={error} />}
       {(delivery.has_mismatch || delivery.self_reconciled) && (
         <div style={{ marginBottom: 16, padding: 12, border: '1px solid var(--color-warning)', borderRadius: 8, fontSize: 13 }}>
-          {delivery.has_mismatch && <div>Shop report and counted return disagree — do not invoice until resolved.</div>}
-          {delivery.self_reconciled && <div>Reconciled by the same person who dispatched — review carefully.</div>}
+          {delivery.has_mismatch && <div>Some pieces were not accounted for at the count. Sort it out under Invoicing before billing.</div>}
+          {delivery.self_reconciled && <div>Counted by the same person who sent it. Check it carefully.</div>}
         </div>
       )}
       <TableCard>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr>
-              {['Item', 'Sent', 'Shop price', 'Sold', 'Back (good)', 'Spoiled', 'Not returned'].map((h) => (
+              {['Item', 'Counted', 'Shop price', 'Sold', 'Back (good)', 'Spoiled', 'Not returned', 'Left there'].map((h) => (
                 <th key={h} style={thStyle}>{h}</th>
               ))}
             </tr>
@@ -230,6 +291,7 @@ function DeliveryDetail({ id }: { id: number }) {
                 <td style={tdStyle}>{line.qty_returned_good}</td>
                 <td style={tdStyle}>{line.qty_returned_waste}</td>
                 <td style={tdStyle}>{line.qty_missing}</td>
+                <td style={tdStyle}>{line.qty_carried ?? 0}</td>
               </tr>
             ))}
           </tbody>

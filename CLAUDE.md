@@ -1744,6 +1744,32 @@ the PDF, the email and the confirmation text say "from Aisha's wallet" when it w
 carry `shared_from` (whose wallet this balance is), `shares_wallet_of` and `shared_with`; the till
 and Admin show them on the customer's deposit section. `SharedWalletTest`.
 
+## Wholesale: shops that sell for a commission
+
+Owner, 2026-11-29 ("we put different items to different shops. After selling each item they will take a commission and
+give the money. Each shop takes different commission rates… What are the items I give. How much is sold? Did the shop
+pay?"; audit → "All"). A shop is a `TradeAccount` on a customer; its commission is `trade_accounts.default_discount_bp`,
+worded **Shop's commission** on every screen (15% on a MVR 100 dish: the shop keeps 15 and pays us 85; a price-list row
+or a standard wholesale price wins, `TradePriceResolver`). **A count is a visit, not the end** (`TradeReconciliationService::reconcile`):
+each line is split into sold, still there (`still_there_qty`), back good and back spoiled (`returned_good_qty`,
+`returned_waste_qty`; the old all-good-or-all-spoiled `return_action` still works), and what is left over is not
+returned. What is still there leaves the counted delivery (its `qty_sent` drops, `qty_carried` keeps the number) and goes
+onto a new dispatched delivery (`carryOver()`: `carried_from_id`, `first_sent_at`, the same price and cost, key
+`carry:{id}`) with no stock movement, no credit check and no text; so every sum that reads `qty_sent` (billing, exposure,
+sell-through) stays right with no change, and only what sold is billed. A carried delivery is counted, never cancelled.
+A count screen starts empty, never "all sold", and Save waits until every line has a number and none is over what was
+sent (`countOf()` / `countPayload()` in the till's `WholesaleReconcilePanel.tsx` and Admin's
+`components/wholesale/count.ts`: keep the two in step). **With shops** is the hub's first tab (`/wholesale/with-shops`,
+`WholesaleWithShopsPage`, `GET /api/trade/deliveries/holdings`, `TradeHoldings`): per shop, on their shelf (item by item,
+with the days since first sent), sold and not billed, owes, with Count, Send more, Bill it and Statement; the Shops list
+carries Has of ours, Owes and Commission from the same read, and a shop's own page has `ShopNowCard`. Send
+(`SendToShopModal`: each size its own line, typed quantities, Delivery note (PDF) from `GET /trade/deliveries/{id}/note`,
+`trade/delivery-note.blade.php`) and Count (`CountDeliveryModal`) work from Admin on a phone as on the till. Add shop is
+one step: `new_customer_phone` makes the customer, `credit_limit_mvr` approves credit through
+`CreditLedgerService::approveCredit` (needs `customers.credit.manage`), and the commission is typed there. A new figure
+about a shop goes into `TradeHoldings`; a new way to count goes through `reconcile()`, never a second path.
+`TradeVisitCountTest`, `WholesaleWithShopsPage.test.tsx`, `WholesaleReconcilePanel.test.tsx`.
+
 ## Poster print PDFs (PDF/X-4)
 
 Posters render through TCPDF via `App\Domains\Posters\Pdf\PdfX4Document`, not dompdf

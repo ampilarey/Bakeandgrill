@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { ShopNowCard } from '../components/wholesale/ShopNowCard';
 import {
   PageHeader, PageShell, TableCard, Badge, Btn, Modal, ModalActions,
   EmptyState, Spinner, ErrorMsg, Input,
@@ -280,6 +281,7 @@ export default function WholesaleAccountPage() {
       />
 
       {error && <ErrorMsg message={error} />}
+      <ShopNowCard accountId={account.id} />
       {saveMsg && (
         <div style={{ marginBottom: 12, fontSize: 13, color: 'var(--color-success)' }}>{saveMsg}</div>
       )}
@@ -414,7 +416,7 @@ export default function WholesaleAccountPage() {
             </select>
           </Field>
 
-          <Field label="Default discount off retail (%)">
+          <Field label="Shop's commission (% of the selling price)">
             <Input
               type="number"
               min={0}
@@ -435,8 +437,9 @@ export default function WholesaleAccountPage() {
               onBlur={() => canManageAccounts && void patch({ default_discount_bp: account.default_discount_bp })}
             />
             <p style={helpStyle}>
-              Used only when this shop has no own price and the item has no standard wholesale price.
-              Never follows weekend offers or daily specials.
+              What the shop keeps from each one it sells. At 15%, a dish you sell for MVR 100 earns the
+              shop MVR 15 and it pays you MVR 85. An item with its own price in the price list below, or
+              a standard wholesale price, uses that price instead. Never follows weekend offers or daily specials.
             </p>
           </Field>
 

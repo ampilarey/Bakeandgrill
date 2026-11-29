@@ -10,9 +10,12 @@ import { SortFilterHead, useSortFilter } from '../components/TableControls';
 import { CustomerSearch } from '../components/CustomerSearch';
 import {
   createTradeAccount,
+  fetchShopHoldings,
   fetchTradeAccounts,
+  type ShopHolding,
   type TradeAccount,
 } from '../api';
+import { mvr } from '../components/wholesale/count';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
 
 const SETTLEMENT_LABEL: Record<string, string> = {
@@ -34,9 +37,14 @@ export default function WholesalePage() {
   const canManage = can('trade.manage_accounts');
 
   const [accounts, setAccounts] = useState<TradeAccount[]>([]);
+  // What each shop holds and owes, beside its name (wholesale audit, 2026-11-30).
+  const [now, setNow] = useState<Record<number, ShopHolding>>({});
   const accountCtl = useSortFilter(accounts, [
     { key: 'shop', label: 'Shop', get: (a) => [a.shop_name, a.contact_name, a.contact_phone].filter(Boolean).join(' ') },
     { key: 'customer', label: 'Customer', get: (a) => a.customer?.name ?? a.customer?.phone },
+    { key: 'has', label: 'Has of ours', kind: 'number', get: (a) => (now[a.id]?.at_shop_laar ?? 0) / 100 },
+    { key: 'owes', label: 'Owes', kind: 'number', get: (a) => ((now[a.id]?.owed_laar ?? 0) + (now[a.id]?.sold_unbilled_laar ?? 0)) / 100 },
+    { key: 'commission', label: 'Commission', kind: 'number', get: (a) => (a.default_discount_bp ?? 0) / 100 },
     { key: 'pay', label: 'How they pay', kind: 'select', get: (a) => SETTLEMENT_LABEL[a.settlement_mode] ?? a.settlement_mode },
     { key: 'billing', label: 'Billing', kind: 'select', get: (a) => BILLING_LABEL[a.billing_cycle] ?? a.billing_cycle },
     { key: 'credit', label: 'Credit', kind: 'select', get: (a) => (a.customer?.credit_enabled ? (a.customer.credit_status ?? 'active') : 'Credit off') },
@@ -56,6 +64,12 @@ export default function WholesalePage() {
   const [shopName, setShopName] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
+  // One step: a shop with no customer record yet, its commission and its credit limit.
+  const [isNew, setIsNew] = useState(true);
+  const [newPhone, setNewPhone] = useState('');
+  const [commission, setCommission] = useState('');
+  const [limit, setLimit] = useState('');
+  const canCredit = can('customers.credit.manage');
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState('');
 
@@ -82,25 +96,40 @@ export default function WholesalePage() {
     void load();
   }, [page, search, activeOnly]);
 
+  useEffect(() => {
+    void fetchShopHoldings()
+      .then((res) => setNow(Object.fromEntries((res.shops ?? []).map((s) => [s.trade_account_id, s]))))
+      .catch(() => undefined);
+  }, []);
+
   const handleCreate = async () => {
-    if (!customerId || !shopName.trim()) {
-      setCreateError('Pick a customer and enter the shop name.');
+    if (!shopName.trim()) {
+      setCreateError('Type the shop name.');
+      return;
+    }
+    if (isNew ? !newPhone.trim() : !customerId) {
+      setCreateError(isNew ? 'Type the shop\'s phone number.' : 'Pick the customer record for this shop.');
       return;
     }
     setSaving(true);
     setCreateError('');
     try {
       const res = await createTradeAccount({
-        customer_id: customerId,
+        ...(isNew ? { new_customer_phone: newPhone.trim() } : { customer_id: customerId ?? undefined }),
         shop_name: shopName.trim(),
         contact_name: contactName.trim() || null,
-        contact_phone: contactPhone.trim() || null,
+        contact_phone: contactPhone.trim() || (isNew ? newPhone.trim() : '') || null,
+        ...(commission.trim() !== '' ? { default_discount_bp: Math.round(Number(commission) * 100) } : {}),
+        ...(canCredit && Number(limit) > 0 ? { credit_limit_mvr: Number(limit) } : {}),
       });
       setCreateOpen(false);
       setCustomerId(null);
       setShopName('');
       setContactName('');
       setContactPhone('');
+      setNewPhone('');
+      setCommission('');
+      setLimit('');
       navigate(`/wholesale/${res.trade_account.id}`);
     } catch (e) {
       setCreateError((e as Error).message);
@@ -159,7 +188,7 @@ export default function WholesalePage() {
             <tbody>
               {accounts.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={9}>
                     <EmptyState>No trade accounts yet. Add a shop we supply on sale-or-return or firm sale.</EmptyState>
                   </td>
                 </tr>
@@ -188,6 +217,22 @@ export default function WholesalePage() {
                         {a.customer.name ?? a.customer.phone}
                       </Link>
                     ) : '—'}
+                  </td>
+                  <td style={{ padding: '12px 16px', fontSize: 13, whiteSpace: 'nowrap' }}>
+                    {now[a.id] ? (now[a.id].pieces > 0 ? `${now[a.id].pieces} pcs · ${mvr(now[a.id].at_shop_laar)}` : 'Nothing') : '…'}
+                  </td>
+                  <td style={{ padding: '12px 16px', fontSize: 13, whiteSpace: 'nowrap' }}>
+                    {now[a.id] ? (
+                      <>
+                        <span style={{ fontWeight: 600, color: now[a.id].owed_laar > 0 ? 'var(--color-danger)' : 'var(--color-text)' }}>{mvr(now[a.id].owed_laar)}</span>
+                        {now[a.id].sold_unbilled_laar > 0 && (
+                          <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>+ {mvr(now[a.id].sold_unbilled_laar)} to bill</div>
+                        )}
+                      </>
+                    ) : '…'}
+                  </td>
+                  <td style={{ padding: '12px 16px', fontSize: 13, whiteSpace: 'nowrap' }}>
+                    {a.default_discount_bp ? `${a.default_discount_bp / 100}%` : 'Own prices'}
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
                     {SETTLEMENT_LABEL[a.settlement_mode] ?? a.settlement_mode}
@@ -218,21 +263,47 @@ export default function WholesalePage() {
       {createOpen && (
         <Modal title="Add a shop we supply" onClose={() => setCreateOpen(false)}>
           <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-            Pick the customer record for this shop. Credit limit and balance stay on the customer — turn credit on under Customers if they will pay on account.
+            Name, phone, commission and credit limit, and the shop is ready to send to.
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <label style={labelStyle}>Customer</label>
-              <CustomerSearch
-                value={customerId}
-                onChange={(id) => setCustomerId(id)}
-                placeholder="Search by name or phone…"
-              />
-            </div>
             <div>
               <label style={labelStyle}>Shop name</label>
               <Input value={shopName} onChange={setShopName} placeholder="e.g. Island Mart Hulhumalé" />
             </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Btn small variant={isNew ? 'primary' : 'secondary'} aria-pressed={isNew} onClick={() => setIsNew(true)}>A new shop</Btn>
+              <Btn small variant={!isNew ? 'primary' : 'secondary'} aria-pressed={!isNew} onClick={() => setIsNew(false)}>Already a customer</Btn>
+            </div>
+            {isNew ? (
+              <div>
+                <label style={labelStyle}>Shop's phone</label>
+                <Input value={newPhone} onChange={setNewPhone} placeholder="7xxxxxx" inputMode="tel" />
+              </div>
+            ) : (
+              <div>
+                <label style={labelStyle}>Customer</label>
+                <CustomerSearch
+                  value={customerId}
+                  onChange={(id) => setCustomerId(id)}
+                  placeholder="Search by name or phone…"
+                />
+              </div>
+            )}
+            <div className="form-grid-2" style={{ display: 'grid', '--cols': '1fr 1fr', gap: 12 }}>
+              <div>
+                <label style={labelStyle}>Commission the shop keeps (%)</label>
+                <Input type="number" min={0} max={100} step={0.5} value={commission} onChange={setCommission} placeholder="e.g. 15" />
+              </div>
+              {canCredit && (
+                <div>
+                  <label style={labelStyle}>Credit limit (MVR)</label>
+                  <Input type="number" min={0} value={limit} onChange={setLimit} placeholder="e.g. 5000" />
+                </div>
+              )}
+            </div>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
+              The credit limit is the most the shop may owe and hold of ours together. Nothing can be sent to a shop without one.
+            </p>
             <div className="form-grid-2" style={{ display: 'grid', '--cols': '1fr 1fr', gap: 12 }}>
               <div>
                 <label style={labelStyle}>Contact name (optional)</label>

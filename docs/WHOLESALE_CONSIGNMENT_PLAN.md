@@ -443,3 +443,20 @@ Prompted by Terra's review; every point below was verified against the code befo
 11. **Smaller additions** — GST-inclusive wholesale prices, base-retail fallback that excludes
     promotions, idempotency keys with unique indexes, immutable dispatched delivery notes, one
     authorised shop phone for v1.
+
+
+## Visit counts, With shops, and Admin on a phone (2026-11-30)
+
+Audit after the owner began leaving goods at shops for weeks. What changed:
+
+- A count is a visit. Each item is split into sold, still there, back good and back spoiled. What is still there is
+  carried onto a new delivery (same price and cost, no stock movement) and counted again next time. Only what sold is
+  billed.
+- Wholesale → With shops lists, for every shop, what is on its shelf, what sold and is not billed yet, and what it owes.
+  The Shops list shows the same figures and each shop's commission.
+- Send to a shop and Count work in Admin (phone or computer) as well as on the till. Each size of a dish is its own
+  line, quantities are typed, and a delivery note prints as a PDF for the shop to sign.
+- Add shop is one form: name, phone, commission, credit limit.
+- The count boxes start empty. The old screen started on "all sold".
+
+Code: see CLAUDE.md § Wholesale: shops that sell for a commission.

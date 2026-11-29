@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Domains\Credit\Services\CreditLedgerService;
+use App\Domains\Permissions\Services\PermissionService;
 use App\Domains\Trade\Services\TradeCreditExposureService;
 use App\Domains\Trade\Services\TradePriceResolver;
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\TradeAccount;
 use App\Models\TradePriceListEntry;
+use App\Models\User;
 use App\Models\Variant;
+use App\Rules\MaldivesPhone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -78,6 +82,25 @@ class TradeAccountController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // One step (wholesale audit, 2026-11-30): a shop with no customer record yet is given one
+        // here from its name and phone, and its credit limit is approved in the same save.
+        $extra = $request->validate([
+            'new_customer_phone' => ['nullable', 'string', 'max:30', new MaldivesPhone],
+            'credit_limit_mvr' => ['nullable', 'numeric', 'min:1', 'max:10000000'],
+        ]);
+        $actor = $request->user();
+        $limitLaar = isset($extra['credit_limit_mvr']) ? (int) round(((float) $extra['credit_limit_mvr']) * 100) : null;
+        if ($limitLaar !== null && !($actor instanceof User && app(PermissionService::class)->hasPermission($actor, 'customers.credit.manage'))) {
+            abort(403, 'Setting a credit limit needs the permission to manage customer credit.');
+        }
+        if (!$request->filled('customer_id') && !empty($extra['new_customer_phone'])) {
+            $customer = Customer::firstOrCreate(
+                ['phone' => MaldivesPhone::normalize($extra['new_customer_phone'])],
+                ['name' => (string) $request->input('shop_name'), 'loyalty_points' => 0, 'tier' => 'bronze', 'is_active' => true],
+            );
+            $request->merge(['customer_id' => $customer->id]);
+        }
+
         $validated = $this->validateAccount($request);
 
         if (TradeAccount::where('customer_id', $validated['customer_id'])->exists()) {
@@ -88,6 +111,16 @@ class TradeAccountController extends Controller
         }
 
         $account = TradeAccount::create($validated);
+        if ($limitLaar !== null && $actor instanceof User) {
+            app(CreditLedgerService::class)->approveCredit(
+                Customer::findOrFail($validated['customer_id']),
+                $limitLaar,
+                $actor,
+                'Wholesale shop: ' . $account->shop_name,
+                $request,
+                $account->payment_terms_days,
+            );
+        }
         $account->load('customer:id,name,phone,credit_enabled,credit_status,credit_limit_laar,credit_balance_laar,credit_payment_terms_days');
 
         return response()->json([

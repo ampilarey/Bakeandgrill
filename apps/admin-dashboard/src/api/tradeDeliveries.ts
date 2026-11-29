@@ -1,4 +1,4 @@
-import { req } from './client';
+import { req, requestBlob } from './client';
 
 export type TradeDeliveryStatus = 'draft' | 'dispatched' | 'reconciled' | 'cancelled';
 
@@ -15,6 +15,8 @@ export type TradeDeliveryLine = {
   qty_returned_good: number;
   qty_returned_waste: number;
   qty_missing: number;
+  /** Left on the shop's shelf at the count and carried to the next delivery. */
+  qty_carried?: number;
   reported_sold_qty: number | null;
   counted_return_qty: number | null;
   return_condition: string | null;
@@ -39,6 +41,9 @@ export type TradeDelivery = {
   stamped_value_laar: number | null;
   shop_name?: string | null;
   lines_count?: number | null;
+  /** Set when these goods were left at the shop after a count of that delivery. */
+  carried_from_id?: number | null;
+  first_sent_at?: string | null;
   lines?: TradeDeliveryLine[];
 };
 
@@ -106,6 +111,9 @@ export async function reconcileTradeDelivery(
     reported_sold_qty: number;
     counted_return_qty: number;
     qty_missing?: number;
+    still_there_qty?: number;
+    returned_good_qty?: number;
+    returned_waste_qty?: number;
     return_condition?: string | null;
     return_action?: string | null;
     return_idempotency_key: string;
@@ -115,4 +123,30 @@ export async function reconcileTradeDelivery(
     method: 'POST',
     body: JSON.stringify({ lines }),
   });
+}
+
+/** With each shop now: what is on its shelf, what sold and is not billed yet, what it owes. */
+export type ShopHolding = {
+  trade_account_id: number;
+  shop_name: string;
+  is_active: boolean;
+  settlement_mode: string;
+  commission_percent: number;
+  items: Array<{ key: string; item_id: number; variant_id: number | null; name: string; qty: number; value_laar: number; since: string | null; days: number | null }>;
+  pieces: number;
+  at_shop_laar: number;
+  sold_unbilled_laar: number;
+  owed_laar: number;
+  credit_limit_laar: number;
+  credit_enabled: boolean;
+  last_counted_at: string | null;
+  to_count: Array<{ id: number; delivery_number: string; dispatched_at: string | null }>;
+};
+
+export async function fetchShopHoldings(accountId?: number): Promise<{ shops: ShopHolding[] }> {
+  return req(`/trade/deliveries/holdings${accountId ? `?trade_account_id=${accountId}` : ''}`);
+}
+
+export async function fetchDeliveryNote(id: number): Promise<Blob> {
+  return requestBlob(`/trade/deliveries/${id}/note`);
 }

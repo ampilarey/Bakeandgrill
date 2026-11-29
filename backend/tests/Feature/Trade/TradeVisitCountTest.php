@@ -157,4 +157,51 @@ class TradeVisitCountTest extends TestCase
         ])->assertStatus(422);
         $this->assertSame(0, TradeDelivery::whereNotNull('carried_from_id')->count());
     }
+
+    public function test_with_each_shop_now_lists_what_is_on_the_shelf(): void
+    {
+        [$id, $lineId] = $this->send();
+        $this->postJson("/api/trade/deliveries/{$id}/reconcile", [
+            'lines' => [[
+                'line_id' => $lineId, 'reported_sold_qty' => 4, 'counted_return_qty' => 0,
+                'still_there_qty' => 6, 'return_idempotency_key' => 'vc-ret-h',
+            ]],
+        ])->assertOk();
+        $this->send(3, 'vc-2');
+
+        $shop = collect($this->getJson('/api/trade/deliveries/holdings')->assertOk()->json('shops'))
+            ->firstWhere('trade_account_id', $this->account->id);
+
+        $this->assertSame(9, $shop['pieces']);
+        $this->assertSame(9 * 8000, $shop['at_shop_laar']);
+        $this->assertSame(4 * 8000, $shop['sold_unbilled_laar']);
+        $this->assertSame(0, $shop['owed_laar']);
+        $this->assertSame(10.0, (float) $shop['commission_percent']);
+        $this->assertSame('Rihaakuru jar', $shop['items'][0]['name']);
+        $this->assertCount(2, $shop['to_count']);
+        $this->assertNotNull($shop['last_counted_at']);
+    }
+
+    public function test_a_delivery_note_is_a_pdf(): void
+    {
+        [$id] = $this->send();
+        $res = $this->get("/api/trade/deliveries/{$id}/note")->assertOk();
+        $this->assertStringContainsString('pdf', (string) $res->headers->get('content-type'));
+    }
+
+    public function test_a_shop_is_set_up_in_one_step(): void
+    {
+        $res = $this->postJson('/api/admin/trade-accounts', [
+            'shop_name' => 'New Mart',
+            'new_customer_phone' => '7733001',
+            'default_discount_bp' => 1500,
+            'credit_limit_mvr' => 5000,
+        ])->assertCreated();
+
+        $customer = Customer::findOrFail($res->json('trade_account.customer_id'));
+        $this->assertSame('New Mart', $customer->name);
+        $this->assertTrue((bool) $customer->credit_enabled);
+        $this->assertSame(500000, (int) $customer->credit_limit_laar);
+        $this->assertSame(1500, $res->json('trade_account.default_discount_bp'));
+    }
 }

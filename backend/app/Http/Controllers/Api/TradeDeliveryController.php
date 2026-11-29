@@ -6,11 +6,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Trade\Services\TradeCreditExposureService;
 use App\Domains\Trade\Services\TradeDispatchService;
+use App\Domains\Trade\Services\TradeHoldings;
 use App\Domains\Trade\Services\TradeReconciliationService;
 use App\Models\TradeAccount;
 use App\Models\TradeDelivery;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
 
@@ -78,6 +81,25 @@ class TradeDeliveryController extends Controller
             'delivery' => $this->formatDelivery($delivery, detailed: true),
             'exposure' => $exposure,
         ]);
+    }
+
+    /** With each shop now: what is on its shelf, what it sold and was not billed, what it owes. */
+    public function holdings(Request $request, TradeHoldings $holdings): JsonResponse
+    {
+        $accountId = $request->filled('trade_account_id') ? (int) $request->query('trade_account_id') : null;
+
+        return response()->json(['shops' => $holdings->all($accountId)]);
+    }
+
+    /** A delivery note to print and have signed at the shop. */
+    public function note(int $id): Response
+    {
+        $delivery = TradeDelivery::with(['lines.item:id,name', 'lines.variant:id,name', 'tradeAccount'])->findOrFail($id);
+
+        return Pdf::loadView('trade.delivery-note', [
+            'delivery' => $delivery,
+            'firm' => $delivery->tradeAccount?->settlement_mode === TradeAccount::SETTLEMENT_FIRM_SALE,
+        ])->download('delivery-note-' . $delivery->delivery_number . '.pdf');
     }
 
     public function exposure(int $accountId): JsonResponse

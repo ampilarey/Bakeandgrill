@@ -446,7 +446,7 @@ export default function App() {
                   </PermissionGuard>
                 } />
                 {/* Wholesale hub — the per-account pages below stay their own routes. */}
-                {['wholesale', 'wholesale/shops', 'wholesale/deliveries', 'wholesale/deliveries/:id', 'wholesale/invoicing', 'wholesale/reports'].map((path) => (
+                {['wholesale', 'wholesale/with-shops', 'wholesale/shops', 'wholesale/deliveries', 'wholesale/deliveries/:id', 'wholesale/invoicing', 'wholesale/reports'].map((path) => (
                   <Route key={path} path={path} element={
                     <PermissionGuard user={user} permissions={WHOLESALE_HUB_PERMISSIONS}>
                       <WholesaleHub />
