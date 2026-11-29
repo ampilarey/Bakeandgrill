@@ -233,4 +233,28 @@ class TradeVisitCountTest extends TestCase
             ->assertJsonPath('price_laar', 9000)
             ->assertJsonPath('commission_percent', null);
     }
+
+    public function test_a_shop_keeps_a_fixed_amount_on_an_item(): void
+    {
+        // A pack that sells for 65: the shop takes 5 and pays us 60.
+        $this->item->update(['base_price' => 65.00]);
+        $this->postJson("/api/admin/trade-accounts/{$this->account->id}/prices", [
+            'item_id' => $this->item->id,
+            'commission_laar' => 500,
+        ])->assertCreated()->assertJsonPath('price_entry.commission_laar', 500);
+
+        $this->getJson("/api/admin/trade-accounts/{$this->account->id}/price-preview?item_id={$this->item->id}")
+            ->assertJsonPath('price_laar', 6000)
+            ->assertJsonPath('commission_laar', 500)
+            ->assertJsonPath('commission_percent', null);
+
+        // It follows the selling price, and cannot be more than it.
+        $this->item->update(['base_price' => 70.00]);
+        $this->getJson("/api/admin/trade-accounts/{$this->account->id}/price-preview?item_id={$this->item->id}")
+            ->assertJsonPath('price_laar', 6500);
+        $this->postJson("/api/admin/trade-accounts/{$this->account->id}/prices", [
+            'item_id' => $this->item->id,
+            'commission_laar' => 9000,
+        ])->assertStatus(422);
+    }
 }

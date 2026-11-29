@@ -1753,7 +1753,7 @@ worded **Shop's commission** on every screen (15% on a MVR 100 dish: the shop ke
 or a standard wholesale price wins, `TradePriceResolver`). **A shop takes its own rate on an item** (owner, 2026-11-30:
 "Shops takes different rates for different items"): a `trade_price_list_entries` row carries either `commission_bp` (the
 price is worked out from the item's or the size's selling price each time, `afterCommission()`, so it follows a price
-change; `price_laar` beside it is only a record) or a fixed `price_laar`; set on the shop's page under Rates by item →
+change; `price_laar` beside it is only a record), `commission_laar` (an amount the shop keeps on each one, same day: "momo packs are 65/- they take 5/-"; the selling price less it, never more than the price) or a fixed `price_laar`; set on the shop's page under Rates by item →
 Set an item's rate (`POST …/prices`, which replaces the row the shop already had for that item), and the table shows
 Shop pays you and Shop keeps for every item (`commission_percent`, `retail_laar` on the resolved rows). The order is the
 item's own row, the standard wholesale price, then the shop's usual commission. **A count is a visit, not the end** (`TradeReconciliationService::reconcile`):

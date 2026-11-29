@@ -28,6 +28,13 @@ final class TradePriceResolver
             // This shop's own rate for this item (owner, 2026-11-30: "Shops takes different rates
             // for different items"): worked out from today's selling price, so it follows a
             // price change. A row with no rate is a fixed price.
+            // An amount the shop keeps on each one ("momo packs are 65, they take 5").
+            if ($entry->commission_laar !== null) {
+                $retail = $this->baseRetailLaar($item, $variant);
+                if ($retail !== null) {
+                    return ResolvedTradePrice::of(max(0, $retail - (int) $entry->commission_laar), ResolvedTradePrice::SOURCE_ACCOUNT_LIST, null, (int) $entry->commission_laar);
+                }
+            }
             if ($entry->commission_bp !== null) {
                 $price = $this->afterCommission($item, $variant, (int) $entry->commission_bp);
                 if ($price !== null) {
@@ -104,7 +111,7 @@ final class TradePriceResolver
      * Plain catalog retail in laari. Item.base_price / Variant.price only —
      * never displayPrice(), never EffectivePriceService.
      */
-    private function baseRetailLaar(Item $item, ?Variant $variant): ?int
+    public function baseRetailLaar(Item $item, ?Variant $variant): ?int
     {
         if ($variant !== null) {
             return Money::fromMvr($variant->price)->amountLaar;

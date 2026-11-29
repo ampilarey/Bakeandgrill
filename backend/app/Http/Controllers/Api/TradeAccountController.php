@@ -201,9 +201,19 @@ class TradeAccountController extends Controller
         $item = Item::findOrFail($validated['item_id']);
         $variant = isset($validated['variant_id']) ? Variant::where('item_id', $item->id)->findOrFail($validated['variant_id']) : null;
         // A rate keeps today's price beside it as a record; the price charged is worked out live.
-        $priceLaar = $rate !== null
-            ? (int) ($this->priceResolver->afterCommission($item, $variant, (int) $rate) ?? 0)
-            : (int) $validated['price_laar'];
+        $keeps = $validated['commission_laar'] ?? null;
+        if ($keeps !== null) {
+            $rate = null;
+            $retail = $this->priceResolver->baseRetailLaar($item, $variant);
+            if ($retail !== null && (int) $keeps > $retail) {
+                abort(422, 'The shop cannot keep more than the item sells for.');
+            }
+            $priceLaar = max(0, (int) $retail - (int) $keeps);
+        } else {
+            $priceLaar = $rate !== null
+                ? (int) ($this->priceResolver->afterCommission($item, $variant, (int) $rate) ?? 0)
+                : (int) $validated['price_laar'];
+        }
 
         $existing = TradePriceListEntry::query()
             ->where('trade_account_id', $account->id)
@@ -217,7 +227,7 @@ class TradeAccountController extends Controller
 
         // Setting an item's rate or price again replaces what the shop had for it.
         if ($existing) {
-            $existing->update(['price_laar' => $priceLaar, 'commission_bp' => $rate, 'is_active' => $validated['is_active'] ?? true]);
+            $existing->update(['price_laar' => $priceLaar, 'commission_bp' => $rate, 'commission_laar' => $keeps, 'is_active' => $validated['is_active'] ?? true]);
             $existing->load(['item:id,name,sku,base_price,wholesale_price_laar', 'variant:id,name,price']);
 
             return response()->json(['price_entry' => $this->formatPriceEntry($existing)]);
@@ -229,6 +239,7 @@ class TradeAccountController extends Controller
             'variant_id' => $validated['variant_id'] ?? null,
             'price_laar' => $priceLaar,
             'commission_bp' => $rate,
+            'commission_laar' => $keeps,
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
@@ -340,7 +351,8 @@ class TradeAccountController extends Controller
             'item_id' => ['required', 'integer', 'exists:items,id'],
             'variant_id' => ['nullable', 'integer', 'exists:variants,id'],
             // Either a fixed price or this shop's commission on the item.
-            'price_laar' => ['required_without:commission_bp', 'nullable', 'integer', 'min:0'],
+            'price_laar' => ['required_without_all:commission_bp,commission_laar', 'nullable', 'integer', 'min:0'],
+            'commission_laar' => ['nullable', 'integer', 'min:0'],
             'commission_bp' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
@@ -402,6 +414,7 @@ class TradeAccountController extends Controller
             'variant_id' => $entry->variant_id,
             'price_laar' => (int) $entry->price_laar,
             'commission_bp' => $entry->commission_bp,
+            'commission_laar' => $entry->commission_laar,
             'price_mvr' => number_format(((int) $entry->price_laar) / 100, 2, '.', ''),
             'is_active' => (bool) $entry->is_active,
             'item' => $entry->item ? [

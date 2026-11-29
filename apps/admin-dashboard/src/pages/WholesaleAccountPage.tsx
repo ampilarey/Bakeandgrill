@@ -94,7 +94,8 @@ export default function WholesaleAccountPage() {
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [priceMvr, setPriceMvr] = useState('');
   // An item's own rate for this shop (owner, 2026-11-30: "Shops takes different rates for different items").
-  const [rateKind, setRateKind] = useState<'rate' | 'price'>('rate');
+  const [rateKind, setRateKind] = useState<'rate' | 'amount' | 'price'>('rate');
+  const [keepMvr, setKeepMvr] = useState('');
   const [ratePct, setRatePct] = useState('');
   const [priceError, setPriceError] = useState('');
   const [priceSaving, setPriceSaving] = useState(false);
@@ -192,6 +193,11 @@ export default function WholesaleAccountPage() {
       setPriceError('Type the commission as a percentage, 0 to 100.');
       return;
     }
+    const keep = Number(keepMvr);
+    if (rateKind === 'amount' && (keepMvr.trim() === '' || Number.isNaN(keep) || keep < 0)) {
+      setPriceError('Type the amount the shop keeps on each one, in MVR.');
+      return;
+    }
     if (rateKind === 'price' && (priceMvr.trim() === '' || Number.isNaN(mvr) || mvr < 0)) {
       setPriceError('Enter a price in MVR (0 is allowed).');
       return;
@@ -201,7 +207,10 @@ export default function WholesaleAccountPage() {
     try {
       await createTradePrice(account.id, rateKind === 'rate'
         ? { item_id: selectedItem.id, commission_bp: Math.round(pct * 100) }
-        : { item_id: selectedItem.id, price_laar: Math.round(mvr * 100) });
+        : rateKind === 'amount'
+          ? { item_id: selectedItem.id, commission_laar: Math.round(keep * 100) }
+          : { item_id: selectedItem.id, price_laar: Math.round(mvr * 100) });
+      setKeepMvr('');
       setPriceOpen(false);
       setSelectedItem(null);
       setPriceMvr('');
@@ -664,6 +673,7 @@ export default function WholesaleAccountPage() {
             </Field>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Btn small variant={rateKind === 'rate' ? 'primary' : 'secondary'} aria-pressed={rateKind === 'rate'} onClick={() => setRateKind('rate')}>A commission (%)</Btn>
+              <Btn small variant={rateKind === 'amount' ? 'primary' : 'secondary'} aria-pressed={rateKind === 'amount'} onClick={() => setRateKind('amount')}>An amount each (MVR)</Btn>
               <Btn small variant={rateKind === 'price' ? 'primary' : 'secondary'} aria-pressed={rateKind === 'price'} onClick={() => setRateKind('price')}>A fixed price</Btn>
             </div>
             {rateKind === 'rate' ? (
@@ -673,6 +683,15 @@ export default function WholesaleAccountPage() {
                   {selectedItem && ratePct.trim() !== '' && !Number.isNaN(Number(ratePct))
                     ? `Sells for MVR ${Number(selectedItem.base_price).toFixed(2)}: the shop keeps MVR ${(Number(selectedItem.base_price) * Number(ratePct) / 100).toFixed(2)} and pays you MVR ${(Number(selectedItem.base_price) * (1 - Number(ratePct) / 100)).toFixed(2)}.`
                     : 'Worked out from the item’s selling price, so it follows a price change. Each size uses its own price.'}
+                </p>
+              </Field>
+            ) : rateKind === 'amount' ? (
+              <Field label="What the shop keeps on each one sold (MVR)">
+                <Input type="number" min={0} step="0.01" value={keepMvr} onChange={setKeepMvr} placeholder="e.g. 5" />
+                <p style={helpStyle}>
+                  {selectedItem && keepMvr.trim() !== '' && !Number.isNaN(Number(keepMvr))
+                    ? `Sells for MVR ${Number(selectedItem.base_price).toFixed(2)}: the shop keeps MVR ${Number(keepMvr).toFixed(2)} and pays you MVR ${Math.max(0, Number(selectedItem.base_price) - Number(keepMvr)).toFixed(2)}.`
+                    : 'A pack that sells for 65 with 5 here: the shop pays you 60. It follows the selling price.'}
                 </p>
               </Field>
             ) : (
@@ -716,6 +735,7 @@ function Row({ label, value }: { label: string; value: string }) {
 /** What the shop keeps on a row: its rate, or the gap between the selling price and a fixed price. */
 function keeps(row: ResolvedTradePriceRow): string {
   if (!row.found) return '—';
+  if (row.commission_laar != null) return `MVR ${(row.commission_laar / 100).toFixed(2)} each`;
   if (row.commission_percent != null) return `${row.commission_percent}%`;
   if (row.retail_laar && row.price_laar != null && row.retail_laar > 0) {
     const gap = row.retail_laar - row.price_laar;

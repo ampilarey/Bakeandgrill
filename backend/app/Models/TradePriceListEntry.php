@@ -15,6 +15,7 @@ class TradePriceListEntry extends Model
         'variant_id',
         'price_laar',
         'commission_bp',
+        'commission_laar',
         'is_active',
     ];
 
@@ -23,6 +24,7 @@ class TradePriceListEntry extends Model
         return [
             'price_laar' => 'integer',
             'commission_bp' => 'integer',
+            'commission_laar' => 'integer',
             'is_active' => 'boolean',
         ];
     }

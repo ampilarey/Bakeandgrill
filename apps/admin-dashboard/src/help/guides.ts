@@ -1122,7 +1122,7 @@ export const GUIDES: Guide[] = [
       'Open Wholesale → Shops and tap Add shop.',
       'Type the shop name. For A new shop type its phone; for a shop that is already a customer, tap Already a customer and pick it.',
       'Type Usual commission the shop keeps (%) and the Credit limit (MVR), then tap Create account.',
-      'A different commission on some items: on the shop\'s page, under Rates by item, tap Set an item\'s rate, pick the item and type its commission (or a fixed price).',
+      'A different commission on some items: on the shop\'s page, under Rates by item, tap Set an item\'s rate, pick the item and type its commission as a %, an amount the shop keeps on each one (a pack sold at 65 where the shop takes 5), or a fixed price.',
     ],
     notes: [
       'At 15% commission, a dish you sell for MVR 100 earns the shop MVR 15 and it pays you MVR 85.',

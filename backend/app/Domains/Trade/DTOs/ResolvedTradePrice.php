@@ -27,6 +27,8 @@ final readonly class ResolvedTradePrice
         public string $source,
         /** The commission the price was worked out from, when it was; null for a fixed price. */
         public ?int $commissionBp = null,
+        /** The amount the shop keeps on each one, when the price was worked out from that. */
+        public ?int $commissionLaar = null,
     ) {}
 
     public static function none(): self
@@ -34,9 +36,9 @@ final readonly class ResolvedTradePrice
         return new self(false, 0, self::SOURCE_NONE);
     }
 
-    public static function of(int $priceLaar, string $source, ?int $commissionBp = null): self
+    public static function of(int $priceLaar, string $source, ?int $commissionBp = null, ?int $commissionLaar = null): self
     {
-        return new self(true, $priceLaar, $source, $commissionBp);
+        return new self(true, $priceLaar, $source, $commissionBp, $commissionLaar);
     }
 
     /** @return array{found: bool, price_laar: int|null, source: string, price_mvr: string|null, commission_percent: float|null} */
@@ -49,6 +51,7 @@ final readonly class ResolvedTradePrice
                 ? number_format($this->priceLaar / 100, 2, '.', '')
                 : null,
             'source' => $this->source,
+            'commission_laar' => $this->found ? $this->commissionLaar : null,
             'commission_percent' => $this->found && $this->commissionBp !== null ? round($this->commissionBp / 100, 2) : null,
         ];
     }
