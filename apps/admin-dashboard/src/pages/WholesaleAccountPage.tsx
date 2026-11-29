@@ -93,6 +93,7 @@ export default function WholesaleAccountPage() {
   const [itemResults, setItemResults] = useState<MenuItem[]>([]);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [priceMvr, setPriceMvr] = useState('');
+  const [limitMvr, setLimitMvr] = useState('');
   // An item's own rate for this shop (owner, 2026-11-30: "Shops takes different rates for different items").
   const [rateKind, setRateKind] = useState<'rate' | 'amount' | 'price'>('rate');
   const [keepMvr, setKeepMvr] = useState('');
@@ -315,7 +316,7 @@ export default function WholesaleAccountPage() {
             lineHeight: 1.5,
           }}
         >
-          {account.credit_warning}
+          This shop has no credit limit yet, so nothing can be sent to it. Set one under Credit limit below.
           {account.customer && (
             <>
               {' '}
@@ -323,7 +324,7 @@ export default function WholesaleAccountPage() {
                 to={`/customers?customer=${account.customer.id}`}
                 style={{ color: 'var(--color-primary)', fontWeight: 600 }}
               >
-                Open customer credit settings
+                Or open the customer record
               </Link>
             </>
           )}
@@ -335,7 +336,8 @@ export default function WholesaleAccountPage() {
         style={{ display: 'grid', '--cols': 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, marginBottom: 28 }}
       >
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <h2 style={sectionTitle}>Terms</h2>
+          <h2 style={sectionTitle}>Shop details</h2>
+          <p style={{ ...helpStyle, margin: 0 }}>Change any box here; it saves when you leave the box.</p>
 
           <Field label="Shop name">
             <Input
@@ -512,7 +514,7 @@ export default function WholesaleAccountPage() {
         </section>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <h2 style={sectionTitle}>Customer credit (read-only)</h2>
+          <h2 style={sectionTitle}>Credit limit</h2>
           <div
             style={{
               padding: 16,
@@ -540,8 +542,20 @@ export default function WholesaleAccountPage() {
                     <Row label="In credit (comes off the next invoice)" value={formatMvrFromLaar(account.customer.credit_in_hand_laar)} />
                   )}
                 </dl>
+                {can('customers.credit.manage') && (
+                  <div style={{ marginTop: 12 }}>
+                    <label style={labelStyle}>{account.customer.credit_enabled ? 'Change the credit limit (MVR)' : 'Set a credit limit (MVR) to start sending'}</label>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <Input type="number" min={1} value={limitMvr} onChange={setLimitMvr} placeholder="e.g. 5000" style={{ flex: '1 1 140px' }} />
+                      <Btn disabled={saving || !(Number(limitMvr) > 0)} onClick={() => { void patch({ credit_limit_mvr: Number(limitMvr) }).then(() => setLimitMvr('')); }}>
+                        Save limit
+                      </Btn>
+                    </div>
+                  </div>
+                )}
                 <p style={{ ...helpStyle, marginTop: 12 }}>
-                  Change credit limit and status on the customer page — not here.
+                  The limit is the most this shop may owe and hold of yours together. A shop is kept as a customer record
+                  so its bills and payments sit in one place; putting credit on hold is done on that record (tap the name above).
                 </p>
               </>
             ) : (

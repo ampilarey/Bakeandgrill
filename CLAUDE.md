@@ -1772,7 +1772,12 @@ carries Has of ours, Owes and Commission from the same read, and a shop's own pa
 (`SendToShopModal`: each size its own line, typed quantities, Delivery note (PDF) from `GET /trade/deliveries/{id}/note`,
 `trade/delivery-note.blade.php`) and Count (`CountDeliveryModal`) work from Admin on a phone as on the till. Add shop is
 one step: `new_customer_phone` makes the customer, `credit_limit_mvr` approves credit through
-`CreditLedgerService::approveCredit` (needs `customers.credit.manage`), and the commission is typed there. A new figure
+`CreditLedgerService::approveCredit` (needs `customers.credit.manage`), and the commission is typed there. **A shop is
+changed on its own page** (owner, 2026-11-30: "There is no way to edit shops… when I clicked credit it opened customer
+credit page"): each Shops row has Edit and each With shops card Edit shop, the page's first part is Shop details (a box
+saves when it is left), and Credit limit there sets or changes the limit (`credit_limit_mvr` on `PATCH`, the same
+`approveCredit`), so the owner is never sent to the customer record to make a shop usable. A shop is a customer record
+underneath (one ledger for bills and payments); a hold or a block is still done on that record. A new figure
 about a shop goes into `TradeHoldings`; a new way to count goes through `reconcile()`, never a second path.
 `TradeVisitCountTest`, `WholesaleWithShopsPage.test.tsx`, `WholesaleReconcilePanel.test.tsx`.
 

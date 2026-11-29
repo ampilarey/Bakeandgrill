@@ -133,6 +133,24 @@ class TradeAccountController extends Controller
         $account = TradeAccount::findOrFail($id);
         $validated = $this->validateAccount($request, updating: true);
 
+        // The shop's credit limit is set on the shop's own page (owner, 2026-11-30: "I didn't
+        // enter credit amount when I created the shop… it opened customer credit page").
+        $limit = $request->validate(['credit_limit_mvr' => ['nullable', 'numeric', 'min:1', 'max:10000000']])['credit_limit_mvr'] ?? null;
+        if ($limit !== null) {
+            $actor = $request->user();
+            if (!($actor instanceof User && app(PermissionService::class)->hasPermission($actor, 'customers.credit.manage'))) {
+                abort(403, 'Setting a credit limit needs the permission to manage customer credit.');
+            }
+            app(CreditLedgerService::class)->approveCredit(
+                Customer::findOrFail($account->customer_id),
+                (int) round(((float) $limit) * 100),
+                $actor,
+                'Wholesale shop: ' . $account->shop_name,
+                $request,
+                $account->payment_terms_days,
+            );
+        }
+
         // customer_id is immutable after create — one account per customer forever.
         unset($validated['customer_id']);
 

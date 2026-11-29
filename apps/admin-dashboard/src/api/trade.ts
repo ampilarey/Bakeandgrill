@@ -87,7 +87,7 @@ export type TradeAccountPayload = {
   notes?: string | null;
   /** On create only: a shop with no customer record yet gets one from its phone. */
   new_customer_phone?: string;
-  /** On create only: approves credit up to this limit (needs customers.credit.manage). */
+  /** Approves credit up to this limit, on create or later (needs customers.credit.manage). */
   credit_limit_mvr?: number;
 };
 

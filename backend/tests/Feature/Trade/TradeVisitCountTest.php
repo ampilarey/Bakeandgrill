@@ -257,4 +257,14 @@ class TradeVisitCountTest extends TestCase
             'commission_laar' => 9000,
         ])->assertStatus(422);
     }
+
+    public function test_a_shops_credit_limit_is_set_on_its_own_page(): void
+    {
+        $this->customer->update(['credit_enabled' => false, 'credit_limit_laar' => 0]);
+
+        $this->patchJson("/api/admin/trade-accounts/{$this->account->id}", ['credit_limit_mvr' => 3000])
+            ->assertOk()
+            ->assertJsonPath('trade_account.customer.credit_enabled', true)
+            ->assertJsonPath('trade_account.customer.credit_limit_laar', 300000);
+    }
 }

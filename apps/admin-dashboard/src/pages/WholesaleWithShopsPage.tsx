@@ -101,6 +101,7 @@ export default function WholesaleWithShopsPage() {
                 ))}
                 {can('trade.dispatch') && <Btn small variant="secondary" onClick={() => setSendTo(s.trade_account_id)}>Send more</Btn>}
                 {s.sold_unbilled_laar > 0 && <Link to="/wholesale/invoicing" style={linkBtn}>Bill it</Link>}
+                <Link to={`/wholesale/${s.trade_account_id}`} style={linkBtn}>Edit shop</Link>
                 <Link to={`/wholesale/${s.trade_account_id}/statement`} style={linkBtn}>{s.owed_laar > 0 ? 'Statement and payment' : 'Statement'}</Link>
               </div>
             </section>

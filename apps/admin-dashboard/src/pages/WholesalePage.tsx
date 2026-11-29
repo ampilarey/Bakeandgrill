@@ -244,11 +244,14 @@ export default function WholesalePage() {
                     {a.customer?.credit_enabled ? (
                       <Badge color="green">{a.customer.credit_status ?? 'active'}</Badge>
                     ) : (
-                      <Badge color="orange">Credit off</Badge>
+                      <Link to={`/wholesale/${a.id}`} style={{ textDecoration: 'none' }}><Badge color="orange">No limit: set one</Badge></Link>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
                     <Badge color={a.is_active ? 'green' : 'gray'}>{a.is_active ? 'Active' : 'Inactive'}</Badge>
+                    <div style={{ marginTop: 6 }}>
+                      <Btn small variant="secondary" onClick={() => navigate(`/wholesale/${a.id}`)}>Edit</Btn>
+                    </div>
                   </td>
                 </tr>
               ))}
