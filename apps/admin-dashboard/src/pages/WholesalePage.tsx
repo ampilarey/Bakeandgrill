@@ -19,8 +19,8 @@ import { mvr } from '../components/wholesale/count';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
 
 const SETTLEMENT_LABEL: Record<string, string> = {
-  sale_or_return: 'Sale or return',
-  firm_sale: 'Firm sale',
+  sale_or_return: 'Sells for you',
+  firm_sale: 'Buys outright',
 };
 
 const BILLING_LABEL: Record<string, string> = {
@@ -45,7 +45,7 @@ export default function WholesalePage() {
     { key: 'has', label: 'Has of ours', kind: 'number', get: (a) => (now[a.id]?.at_shop_laar ?? 0) / 100 },
     { key: 'owes', label: 'Owes', kind: 'number', get: (a) => ((now[a.id]?.owed_laar ?? 0) + (now[a.id]?.sold_unbilled_laar ?? 0)) / 100 },
     { key: 'commission', label: 'Commission', kind: 'number', get: (a) => (a.default_discount_bp ?? 0) / 100 },
-    { key: 'pay', label: 'How they pay', kind: 'select', get: (a) => SETTLEMENT_LABEL[a.settlement_mode] ?? a.settlement_mode },
+    { key: 'pay', label: 'Kind', kind: 'select', get: (a) => SETTLEMENT_LABEL[a.settlement_mode] ?? a.settlement_mode },
     { key: 'billing', label: 'Billing', kind: 'select', get: (a) => BILLING_LABEL[a.billing_cycle] ?? a.billing_cycle },
     { key: 'credit', label: 'Credit', kind: 'select', get: (a) => (a.customer?.credit_enabled ? (a.customer.credit_status ?? 'active') : 'Credit off') },
     { key: 'status', label: 'Status', kind: 'select', get: (a) => (a.is_active ? 'Active' : 'Inactive') },
@@ -69,6 +69,7 @@ export default function WholesalePage() {
   const [newPhone, setNewPhone] = useState('');
   const [commission, setCommission] = useState('');
   const [limit, setLimit] = useState('');
+  const [buys, setBuys] = useState(false);
   const canCredit = can('customers.credit.manage');
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -119,6 +120,7 @@ export default function WholesalePage() {
         shop_name: shopName.trim(),
         contact_name: contactName.trim() || null,
         contact_phone: contactPhone.trim() || (isNew ? newPhone.trim() : '') || null,
+        settlement_mode: buys ? 'firm_sale' : 'sale_or_return',
         ...(commission.trim() !== '' ? { default_discount_bp: Math.round(Number(commission) * 100) } : {}),
         ...(canCredit && Number(limit) > 0 ? { credit_limit_mvr: Number(limit) } : {}),
       });
@@ -274,6 +276,18 @@ export default function WholesalePage() {
               <label style={labelStyle}>Shop name</label>
               <Input value={shopName} onChange={setShopName} placeholder="e.g. Island Mart Hulhumalé" />
             </div>
+            <div>
+              <label style={labelStyle}>How they work with you</label>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Btn small variant={!buys ? 'primary' : 'secondary'} aria-pressed={!buys} onClick={() => setBuys(false)}>Sells for you</Btn>
+                <Btn small variant={buys ? 'primary' : 'secondary'} aria-pressed={buys} onClick={() => setBuys(true)}>Buys from you</Btn>
+              </div>
+              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
+                {buys
+                  ? 'A reseller: everything you send is theirs and is billed at once. No count, no returns.'
+                  : 'The goods stay yours until sold. You count at each visit and bill only what sold.'}
+              </p>
+            </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Btn small variant={isNew ? 'primary' : 'secondary'} aria-pressed={isNew} onClick={() => setIsNew(true)}>A new shop</Btn>
               <Btn small variant={!isNew ? 'primary' : 'secondary'} aria-pressed={!isNew} onClick={() => setIsNew(false)}>Already a customer</Btn>
@@ -295,7 +309,7 @@ export default function WholesalePage() {
             )}
             <div className="form-grid-2" style={{ display: 'grid', '--cols': '1fr 1fr', gap: 12 }}>
               <div>
-                <label style={labelStyle}>Usual commission the shop keeps (%)</label>
+                <label style={labelStyle}>{buys ? 'Usual discount off the selling price (%)' : 'Usual commission the shop keeps (%)'}</label>
                 <Input type="number" min={0} max={100} step={0.5} value={commission} onChange={setCommission} placeholder="e.g. 15" />
               </div>
               {canCredit && (

@@ -90,6 +90,8 @@ export type ItemForm = {
   is_signage_promoted: boolean;
   is_featured: boolean;
   hide_from_bestsellers: boolean;
+  /** MVR as typed, or '' for none. */
+  wholesale_price: string;
   /** "YYYY-MM-DDTHH:mm" in local time, or '' (coming soon; feature 8). */
   launch_at: string;
   /** Customers waiting for its back-in-stock or launch message; shown, never saved. */
@@ -202,6 +204,7 @@ export function itemToForm(item: MenuItem): ItemForm {
     is_signage_promoted: item.is_signage_promoted ?? false,
     is_featured: item.is_featured ?? false,
     hide_from_bestsellers: item.hide_from_bestsellers ?? false,
+    wholesale_price: item.wholesale_price != null ? String(item.wholesale_price) : '',
     launch_at: item.launch_at ? toLocalInput(item.launch_at) : '',
     alerts_waiting: item.alerts_waiting ?? 0,
     combo_discount_pct: item.combo_discount_pct != null ? String(item.combo_discount_pct) : '',
@@ -333,6 +336,7 @@ export function formToPayload(form: ItemForm, includeChannels: boolean): MenuIte
   payload.is_signage_promoted = form.is_signage_promoted;
   payload.is_featured = form.is_featured;
   payload.hide_from_bestsellers = form.hide_from_bestsellers;
+  payload.wholesale_price = form.wholesale_price.trim() !== '' && Number.isFinite(parseFloat(form.wholesale_price)) ? Math.max(0, parseFloat(form.wholesale_price)) : null;
   payload.launch_at = form.launch_at ? new Date(form.launch_at).toISOString() : null;
   payload.combo_discount_pct = form.combo_discount_pct !== '' ? parseFloat(form.combo_discount_pct) : null;
   if (form.is_combo && form.combo_mode === 'choose') {
@@ -460,7 +464,7 @@ export function emptyItemForm(selectedCat: number | null): ItemForm {
     modifier_ids: [],
     has_variants: false, variants: [],
     is_combo: false, combo_mode: 'fixed', combo_discount_pct: '', combo_items: [], platter_groups: [],
-    show_on_signage: true, is_signage_promoted: false, is_featured: false, hide_from_bestsellers: false, launch_at: '', alerts_waiting: 0,
+    show_on_signage: true, is_signage_promoted: false, is_featured: false, hide_from_bestsellers: false, wholesale_price: '', launch_at: '', alerts_waiting: 0,
     track_stock: false, stock_quantity: '0', low_stock_threshold: '5',
     allow_pre_order: false,
     tomorrow_daily_capacity: '', min_order_qty: '', lead_time_hours: '',

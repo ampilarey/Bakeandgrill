@@ -112,7 +112,10 @@ export function SendToShopModal({ accountId, canOverride, onClose, onSent }: {
       <Modal title="Sent" onClose={onClose} maxWidth={480}>
         <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.5 }}>
           {sent.delivery_number} to {sent.shop_name ?? 'the shop'}, {mvr(sent.stamped_value_laar)} at their prices.
-          The stock has left your shelf. They pay for what a count says sold.
+          The stock has left your shelf.{' '}
+          {accounts.find((a) => a.id === shop)?.settlement_mode === 'firm_sale'
+            ? 'It is theirs now and has been billed in full.'
+            : 'They pay for what a count says sold.'}
         </p>
         {error && <ErrorMsg message={error} />}
         <ModalActions>

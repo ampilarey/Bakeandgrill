@@ -71,6 +71,9 @@ class StoreItemRequest extends FormRequest
             'image_webp_url' => ['nullable', 'string', 'max:2048', new MediaUrl],
             'thumb_webp_url' => ['nullable', 'string', 'max:2048', new MediaUrl],
             'base_price' => 'required|numeric|min:0',
+            // What a wholesale buyer pays for one (MVR), on the dish and on each size (2026-11-30).
+            'wholesale_price' => 'nullable|numeric|min:0',
+            'variants.*.wholesale_price' => 'nullable|numeric|min:0',
             'price_note' => 'nullable|string|max:40',
             'packaging_fee' => 'sometimes|numeric|min:0|max:500',
             'packaging_fee_mode' => 'sometimes|string|in:per_unit,per_line',

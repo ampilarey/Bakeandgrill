@@ -299,4 +299,54 @@ class TradeVisitCountTest extends TestCase
         // A person who buys from us and also has a shop stays a customer.
         $this->assertFalse((bool) $this->customer->fresh()->is_shop);
     }
+
+    public function test_a_wholesale_price_is_typed_on_a_dish_and_on_each_size(): void
+    {
+        $this->item->update(['wholesale_price_laar' => null]);
+        $this->patchJson("/api/items/{$this->item->id}", [
+            'wholesale_price' => 55,
+            'has_variants' => true,
+            'variants' => [
+                ['name' => 'Small', 'price' => 60, 'wholesale_price' => 50],
+                ['name' => 'Large', 'price' => 110],
+            ],
+        ])->assertOk();
+
+        $item = $this->item->fresh('variants');
+        $this->assertSame(5500, (int) $item->wholesale_price_laar);
+        $small = $item->variants->firstWhere('name', 'Small');
+        $large = $item->variants->firstWhere('name', 'Large');
+        $this->assertSame(5000, $small->wholesale_price_laar);
+        $this->assertNull($large->wholesale_price_laar);
+
+        // A size's own wholesale price first, else the dish's.
+        $url = "/api/admin/trade-accounts/{$this->account->id}/price-preview?item_id={$this->item->id}";
+        $this->getJson($url . '&variant_id=' . $small->id)->assertJsonPath('price_laar', 5000);
+        $this->getJson($url . '&variant_id=' . $large->id)->assertJsonPath('price_laar', 5500);
+
+        // The till's menu carries it for staff; a customer's menu never does.
+        $pos = collect($this->getJson('/api/items?view=pos&per_page=100')->assertOk()->json('data'))->firstWhere('id', $this->item->id);
+        $this->assertEquals(55, $pos['wholesale_price']);
+        $this->assertEquals(50, collect($pos['variants'])->firstWhere('name', 'Small')['wholesale_price']);
+
+        // Saving the dish again without the box leaves the price alone; an empty box clears it.
+        $this->patchJson("/api/items/{$this->item->id}", ['name' => 'Rihaakuru jar'])->assertOk();
+        $this->assertSame(5500, (int) $this->item->fresh()->wholesale_price_laar);
+        $this->patchJson("/api/items/{$this->item->id}", ['wholesale_price' => null])->assertOk();
+        $this->assertNull($this->item->fresh()->wholesale_price_laar);
+    }
+
+    public function test_the_tills_wholesale_price_is_a_discount_under_its_own_reason(): void
+    {
+        \App\Models\SiteSetting::set(\App\Domains\Orders\Support\DiscountSettings::REASON_REQUIRED, '1');
+        \App\Models\SiteSetting::set(\App\Domains\Orders\Support\DiscountSettings::REASONS, json_encode(['Staff meal']));
+        $policy = app(\App\Domains\Orders\Services\ManualDiscountPolicy::class);
+
+        // Always an allowed reason, whatever list the owner keeps; the cap and approval still apply.
+        $ok = $policy->validate($this->owner, 65000, 5000, \App\Domains\Orders\Services\ManualDiscountPolicy::WHOLESALE_REASON, null);
+        $this->assertSame(5000, $ok->discountLaar);
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $policy->validate($this->owner, 65000, 5000, 'Made up', null);
+    }
 }

@@ -379,7 +379,7 @@ class ItemController extends Controller
                 // for old receipts (owner, 2026-09-03).
                 'variants' => ($item->has_variants ? $item->variants : $item->variants->take(0))
                     ->sortBy('sort_order')
-                    ->map(function ($v) use ($includeAdminExtras, $includeCost, $includeAvailability, $item, $effectivePricing, $variantPortions, $availability) {
+                    ->map(function ($v) use ($includeAdminExtras, $includeCost, $includeAvailability, $item, $effectivePricing, $variantPortions, $availability, $isAdmin, $isPosView) {
                         $variantRow = $includeAdminExtras ? [
                             'id' => $v->id,
                             'name' => $v->name,
@@ -395,6 +395,7 @@ class ItemController extends Controller
                             'is_active' => $v->is_active,
                             'is_available' => $v->isAvailableNow(),
                             'sort_order' => $v->sort_order,
+                            'wholesale_price' => $v->wholesale_price_laar !== null ? round($v->wholesale_price_laar / 100, 2) : null,
                         ] : [
                             'id' => $v->id,
                             'name' => $v->name,
@@ -410,6 +411,10 @@ class ItemController extends Controller
                         // customer pick this".
                         if (!$includeAdminExtras) {
                             $variantRow += $availability->sizeFields($v, $variantPortions);
+                        }
+                        // The till's Wholesale price button: staff only, and only where one is set.
+                        if ($isAdmin && $isPosView && $v->wholesale_price_laar !== null) {
+                            $variantRow['wholesale_price'] = round($v->wholesale_price_laar / 100, 2);
                         }
 
                         if ($includeAvailability) {
@@ -430,11 +435,16 @@ class ItemController extends Controller
                 ]),
             ];
 
+            if ($isAdmin && $isPosView && $item->wholesale_price_laar !== null) {
+                $data['wholesale_price'] = round($item->wholesale_price_laar / 100, 2);
+            }
+
             if ($includeAdminExtras) {
                 // Kept out of every best-sellers and popular list (owner,
                 // 2026-10-13: water bottles). The Admin's switch; customers
                 // only see its effect (sales_30d below, the home page).
                 $data['hide_from_bestsellers'] = (bool) ($item->hide_from_bestsellers ?? false);
+                $data['wholesale_price'] = $item->wholesale_price_laar !== null ? round($item->wholesale_price_laar / 100, 2) : null;
                 $data['launch_at'] = $item->launch_at?->toIso8601String();
                 $data['alerts_waiting'] = \App\Domains\Menu\Services\ItemAlerts::waiting((int) $item->id);
                 if ($soldMap !== null) {
@@ -615,7 +625,7 @@ class ItemController extends Controller
         ComboCompositionService $combos,
         PlatterCompositionService $platters,
     ) {
-        $data = $request->validated();
+        $data = self::wholesaleInLaar($request->validated());
         $data = app(GstItemTaxNormalizer::class)->normalize($data);
         $variantsData = $data['variants'] ?? null;
         $channelRows = $data['channel_availability'] ?? null;
@@ -871,7 +881,7 @@ class ItemController extends Controller
         PlatterCompositionService $platters,
     ) {
         $item = Item::findOrFail($id);
-        $data = $request->validated();
+        $data = self::wholesaleInLaar($request->validated());
         if (array_key_exists('tax_code', $data) || array_key_exists('tax_rate', $data)) {
             $data = app(GstItemTaxNormalizer::class)->normalize(array_merge([
                 'tax_code' => $item->tax_code,
@@ -1407,5 +1417,23 @@ class ItemController extends Controller
         ]);
 
         return response()->json(['items' => $public]);
+    }
+
+    /**
+     * The editor types a wholesale price in MVR; it is kept in laari. Absent means leave alone,
+     * an empty box clears it.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private static function wholesaleInLaar(array $data): array
+    {
+        if (array_key_exists('wholesale_price', $data)) {
+            $v = $data['wholesale_price'];
+            $data['wholesale_price_laar'] = ($v === null || $v === '') ? null : (int) round(((float) $v) * 100);
+            unset($data['wholesale_price']);
+        }
+
+        return $data;
     }
 }

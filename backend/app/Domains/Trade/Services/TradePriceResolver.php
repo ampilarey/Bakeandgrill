@@ -46,6 +46,11 @@ final class TradePriceResolver
             return ResolvedTradePrice::of((int) $entry->price_laar, ResolvedTradePrice::SOURCE_ACCOUNT_LIST);
         }
 
+        // A size's own wholesale price comes before the dish's (2026-11-30).
+        if ($variant !== null && $variant->wholesale_price_laar !== null) {
+            return ResolvedTradePrice::of((int) $variant->wholesale_price_laar, ResolvedTradePrice::SOURCE_ITEM_WHOLESALE);
+        }
+
         if ($item->wholesale_price_laar !== null) {
             return ResolvedTradePrice::of(
                 (int) $item->wholesale_price_laar,

@@ -57,6 +57,8 @@ export type MenuVariant = {
    * Lets several sizes share one pool of ingredients.
    */
   consumption_factor?: number;
+  /** This size's own wholesale price (MVR); empty uses the dish's. */
+  wholesale_price?: number | null;
   is_active: boolean;
   /** Sold-out-today switch for this size alone, independent of its dish. */
   is_available?: boolean;
@@ -150,6 +152,8 @@ export type MenuItem = {
   is_featured?: boolean;
   /** Kept out of every best-sellers and popular list (owner, 2026-10-13: water bottles). */
   hide_from_bestsellers?: boolean;
+  /** What a wholesale buyer pays for one (MVR): shops with no rate of their own, and the till's Wholesale price. */
+  wholesale_price?: number | null;
   /** Coming soon: off sale until then (iruali import plan, feature 8). */
   launch_at?: string | null;
   /** Customers waiting to hear it is back or on sale. */
@@ -266,6 +270,8 @@ export type MenuItemPayload = {
   is_featured?: boolean;
   /** Kept out of every best-sellers and popular list (owner, 2026-10-13: water bottles). */
   hide_from_bestsellers?: boolean;
+  /** What a wholesale buyer pays for one (MVR): shops with no rate of their own, and the till's Wholesale price. */
+  wholesale_price?: number | null;
   launch_at?: string | null;
   combo_discount_pct?: number | null;
   combo_items?: Array<{ item_id: number; variant_id?: number | null; quantity?: number; is_optional?: boolean; surcharge?: number }>;

@@ -13,6 +13,9 @@ import { CashInput } from "./CashInput";
  */
 type Mode = "mvr" | "pct";
 
+/** The server always allows this reason (ManualDiscountPolicy::WHOLESALE_REASON). */
+export const WHOLESALE_REASON = "Wholesale price";
+
 const PERCENT_CHIPS = [5, 10, 15, 20, 25, 50];
 
 function mvrForPercent(subtotal: number, pct: number): string {
@@ -40,6 +43,12 @@ type Props = {
   discountFieldError?: string;
   /** Cart subtotal in MVR; what a percentage is taken of. */
   subtotal?: number;
+  /**
+   * What this ticket comes down by at wholesale prices (MVR), 0 when no line has one. The
+   * button fills the discount with it under the reason "Wholesale price" (owner, 2026-11-30):
+   * the same permission, cap and approval as any discount.
+   */
+  wholesaleSaving?: number;
   disabled?: boolean;
   mutedColor?: string;
   borderColor?: string;
@@ -64,6 +73,7 @@ export function ManualDiscountField({
   discountControls,
   discountFieldError,
   subtotal = 0,
+  wholesaleSaving = 0,
   disabled = false,
   mutedColor = "#64748B",
   borderColor = "#CBD5E1",
@@ -121,8 +131,40 @@ export function ManualDiscountField({
   const needsCode =
     amountEntered && discountControls.approval_required !== false && !discountControls.can_self_approve;
 
+  const atWholesale = wholesaleSaving > 0 && discountReason === WHOLESALE_REASON
+    && Math.abs(amountMvr - wholesaleSaving) < 0.005;
+  const useWholesale = () => {
+    setMode("mvr");
+    if (atWholesale) {
+      setDiscountAmount("");
+      setDiscountReason?.(null);
+      return;
+    }
+    setDiscountAmount(wholesaleSaving.toFixed(2));
+    setDiscountReason?.(WHOLESALE_REASON);
+  };
+
   return (
     <div style={{ marginTop: 8 }} data-testid="manual-discount-field">
+      {wholesaleSaving > 0 && (
+        <button
+          type="button"
+          data-testid="wholesale-price-button"
+          aria-pressed={atWholesale}
+          disabled={disabled}
+          onClick={useWholesale}
+          style={{
+            width: "100%", minHeight: 40, marginBottom: 8, borderRadius: 8, fontFamily: "inherit",
+            fontSize: 13, fontWeight: 700, cursor: disabled ? "default" : "pointer",
+            border: `1px solid ${atWholesale ? "#B74B0C" : borderColor}`,
+            background: atWholesale ? "#B74B0C" : "#fff",
+            color: atWholesale ? "#fff" : textColor,
+            opacity: disabled ? 0.5 : 1,
+          }}
+        >
+          {atWholesale ? "Wholesale price is on" : "Wholesale price"} · MVR {wholesaleSaving.toFixed(2)} off
+        </button>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <label style={{ fontSize: 12, color: mutedColor, fontWeight: 600 }}>
           Discount

@@ -30,13 +30,13 @@ import { inputFont } from '../utils/cssVars';
 const SETTLEMENT_OPTIONS: { value: TradeSettlementMode; label: string; help: string }[] = [
   {
     value: 'sale_or_return',
-    label: 'Sale or return (they pay only for what they sell)',
-    help: 'Unsold goods can come back. This is the usual consignment deal.',
+    label: 'Sells for you (pays only for what sells)',
+    help: 'The goods stay yours until sold. You count at each visit and bill what sold; unsold goods can stay or come back.',
   },
   {
     value: 'firm_sale',
-    label: 'Firm sale (they pay for everything we send)',
-    help: 'Once dispatched, the shop owns the goods.',
+    label: 'Buys from you (pays for everything delivered)',
+    help: 'A reseller. The goods are theirs once sent and the whole delivery is billed at once: no count, no returns.',
   },
 ];
 

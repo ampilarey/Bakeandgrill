@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { wholesaleSavingOf } from '../utils/wholesaleSaving';
 import { makeCartKey } from '../hooks/useCart';
 import { MenuGrid } from '../components/MenuGrid';
 import { OrderCart } from '../components/OrderCart';
@@ -177,6 +178,8 @@ export function PosShellLayout() {
   // code. This is the one place that decides what it was. Items come from
   // the cached menu first, so a gun works offline; anything else asks the
   // server, which answers item / gift card / promotion / customer.
+  // The till's Wholesale price button: what this ticket comes down by at wholesale prices.
+  const wholesaleSaving = useMemo(() => wholesaleSavingOf(cart.cartItems, menu.items), [cart.cartItems, menu.items]);
   const [scanRequest, setScanRequest] = useState<ScanRequest | null>(null);
   const [scanner, setScanner] = useState<null | 'any' | 'promo' | 'gift'>(null);
 
@@ -568,6 +571,7 @@ export function PosShellLayout() {
               cartItems={cart.cartItems}
               setCartItems={cart.setCartItems}
               cartSubtotal={cart.cartSubtotal}
+              wholesaleSaving={wholesaleSaving}
               cartTax={shown.tax}
               cartServiceCharge={shown.serviceCharge}
               serviceChargeLabel={cart.serviceChargeLabel}

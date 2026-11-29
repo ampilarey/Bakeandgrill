@@ -148,6 +148,8 @@ class PosMenuBuilder
                         'barcode' => $v->barcode,
                         'is_active' => $v->is_active,
                         'sort_order' => $v->sort_order,
+                        // The till's Wholesale price button (2026-11-30); staff only, as this whole payload is.
+                        'wholesale_price' => $v->wholesale_price_laar !== null ? round($v->wholesale_price_laar / 100, 2) : null,
                     ];
 
                     // Three ways a size can be off: the owner marked it sold
@@ -195,6 +197,7 @@ class PosMenuBuilder
                 'cutout_url' => $item->cutout_url ?? null,
                 'cutout_webp_url' => $item->cutout_webp_url ?? null,
                 'base_price' => $item->base_price,
+                'wholesale_price' => $item->wholesale_price_laar !== null ? round($item->wholesale_price_laar / 100, 2) : null,
                 'packaging_fee' => (float) ($item->packaging_fee ?? 0),
                 'packaging_fee_mode' => (string) ($item->packaging_fee_mode ?? 'per_unit'),
                 'packaging_options' => app(\App\Domains\Catalog\Services\PackagingOptionsSyncService::class)->serializeActive($item),

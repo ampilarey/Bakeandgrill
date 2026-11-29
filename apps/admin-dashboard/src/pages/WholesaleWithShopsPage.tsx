@@ -68,14 +68,15 @@ export default function WholesaleWithShopsPage() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline', justifyContent: 'space-between' }}>
                 <Link to={`/wholesale/${s.trade_account_id}`} style={{ fontWeight: 700, fontSize: 16, color: 'var(--color-primary)', textDecoration: 'none' }}>{s.shop_name}</Link>
                 <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                  {s.commission_percent > 0 ? `Keeps ${s.commission_percent}% · ` : ''}
+                  {s.settlement_mode === 'firm_sale' ? 'Buys outright · ' : ''}
+                  {s.commission_percent > 0 ? `${s.settlement_mode === 'firm_sale' ? 'Pays' : 'Keeps'} ${s.settlement_mode === 'firm_sale' ? 100 - s.commission_percent : s.commission_percent}% · ` : ''}
                   {s.last_counted_at ? `Last counted ${new Date(s.last_counted_at).toLocaleDateString()}` : 'Never counted'}
                 </span>
               </div>
 
               <div style={figures}>
-                <Figure label="On their shelf" value={`${s.pieces} pcs · ${mvr(s.at_shop_laar)}`} />
-                <Figure label="Sold, not billed" value={mvr(s.sold_unbilled_laar)} />
+                {s.settlement_mode !== 'firm_sale' && <Figure label="On their shelf" value={`${s.pieces} pcs · ${mvr(s.at_shop_laar)}`} />}
+                <Figure label={s.settlement_mode === 'firm_sale' ? 'Delivered, not billed' : 'Sold, not billed'} value={mvr(s.sold_unbilled_laar)} />
                 <Figure label="Owes" value={mvr(s.owed_laar)} strong={s.owed_laar > 0} />
               </div>
 

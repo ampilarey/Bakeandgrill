@@ -24,13 +24,18 @@ class Variant extends Model
         'is_active',
         'is_available',
         'sort_order',
+        'wholesale_price_laar',
     ];
+
+    /** Staff screens list it explicitly; no customer payload carries it. */
+    protected $hidden = ['wholesale_price_laar'];
 
     protected $casts = [
         'item_id' => 'integer',
         'sort_order' => 'integer',
         'price' => 'decimal:2',
         'cost' => 'decimal:2',
+        'wholesale_price_laar' => 'integer',
         'track_stock' => 'boolean',
         'stock_qty' => 'integer',
         'low_stock_threshold' => 'integer',

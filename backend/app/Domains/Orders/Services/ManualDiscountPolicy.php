@@ -16,6 +16,13 @@ use Illuminate\Http\Request;
  */
 final class ManualDiscountPolicy
 {
+    /**
+     * The till's Wholesale price button (owner, 2026-11-30) is a manual discount under this
+     * reason: the same permission, cap and approval as any other, and always an allowed reason
+     * whatever list the owner keeps.
+     */
+    public const WHOLESALE_REASON = 'Wholesale price';
+
     public function __construct(
         private readonly AuditLogService $audit,
     ) {}
@@ -53,7 +60,7 @@ final class ManualDiscountPolicy
         }
 
         if (DiscountSettings::reasonRequired()) {
-            $allowed = DiscountSettings::reasons();
+            $allowed = [...DiscountSettings::reasons(), self::WHOLESALE_REASON];
             if ($reason === null || $reason === '' || !in_array($reason, $allowed, true)) {
                 abort(422, 'A discount reason is required.');
             }

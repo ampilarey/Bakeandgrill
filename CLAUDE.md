@@ -1788,7 +1788,21 @@ Money is never hidden: Accounts on credit still lists a shop, marked "Shop: see 
 `trade_account_id` on the row), and sums keep it. Stop sending / Allow sending again on the shop's page puts its credit
 on hold or back (`PATCH /admin/customers/{id}/credit`, `set_status`), and a rename there renames the record. A new
 screen that lists or counts customers, or sends them offers, starts from `people()`; one that works on a known record or
-adds up money does not. A new figure
+adds up money does not. **The wholesale price is typed on the dish** (owner, 2026-11-30, "Go"
+to the three gaps): `items.wholesale_price_laar` had no box anywhere, and a size had no price of its own. The item
+editor's Wholesale price (MVR, optional) and each size card's Wholesale price send `wholesale_price` in MVR (absent
+leaves it alone, an empty box clears it; `ItemController::wholesaleInLaar()`, `VariantSyncService`), kept as
+`wholesale_price_laar` on the item and now on `variants` (hidden on both models; staff payloads list it by hand), and
+`TradePriceResolver` takes a size's own before the dish's. **On the till it is a discount, never a second price list**:
+the till's menu carries `wholesale_price` for staff (`PosMenuBuilder`), `wholesaleSavingOf()` (`utils/wholesaleSaving.ts`)
+adds up what the ticket comes down by (a size's own first; a line already cheaper, and every extra, left alone), and
+Wholesale price in Discounts and rewards (`ManualDiscountField`, `wholesaleSaving`) fills the manual discount with it
+under the reason `ManualDiscountPolicy::WHOLESALE_REASON`, which the server always allows beside the owner's list. So the
+permission, the cap, the manager's code, the totals the till and the server agree on, the receipt and the reports are the
+manual discount's own, and nothing in line pricing changed. It is worked out when tapped: a ticket changed afterwards is
+tapped again. Never price a till line at wholesale another way. **Resellers** are the second kind of partner
+(`settlement_mode` `firm_sale`, worded Buys from you / Buys outright; Add shop asks How they work with you): billed in
+full when sent, no count, no returns. A new figure
 about a shop goes into `TradeHoldings`; a new way to count goes through `reconcile()`, never a second path.
 `TradeVisitCountTest`, `WholesaleWithShopsPage.test.tsx`, `WholesaleReconcilePanel.test.tsx`.
 

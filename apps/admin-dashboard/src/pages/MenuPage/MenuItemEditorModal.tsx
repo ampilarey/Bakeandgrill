@@ -549,6 +549,17 @@ function VariantsEditor({
                   />
                 </label>
                 <label className="mie-var-field">
+                  <span className="mie-var-label">Wholesale price</span>
+                  <input
+                    type="number" min="0" step="0.01" inputMode="decimal"
+                    value={row.wholesale_price ?? ''}
+                    onChange={(e) => update(row._key, 'wholesale_price', e.target.value !== '' ? parseFloat(e.target.value) : null)}
+                    placeholder="optional"
+                    title="What a wholesale buyer pays for one of this size. Empty uses the dish's wholesale price."
+                    style={num}
+                  />
+                </label>
+                <label className="mie-var-field">
                   <span className="mie-var-label">SKU</span>
                   <input
                     value={row.sku ?? ''}
@@ -1028,6 +1039,15 @@ export function MenuItemEditorModal({
                 <TaxCodeField value={form.tax_code} onChange={(v) => set('tax_code', v)} bootstrap={gstBootstrap} />
               </div>
             )}
+            <div className="form-grid-2" style={{ display: 'grid', '--cols': '1fr 1fr', gap: 12 }}>
+              <Field label="Wholesale price (MVR, optional)">
+                <Input value={form.wholesale_price} onChange={(v) => set('wholesale_price', v)} type="number" placeholder="None" />
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
+                  What a wholesale buyer pays for one. Used for shops with no rate of their own on this dish, and by
+                  Wholesale price on the till.{form.has_variants ? ' A size with its own wholesale price uses that.' : ''}
+                </p>
+              </Field>
+            </div>
           </Section>
 
           <Section

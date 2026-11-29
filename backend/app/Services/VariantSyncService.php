@@ -57,6 +57,12 @@ class VariantSyncService
                 'sort_order' => $data['sort_order'] ?? $i,
             ];
 
+            // The wholesale price: absent means leave alone, an empty box clears it.
+            if (array_key_exists('wholesale_price', $data)) {
+                $w = $data['wholesale_price'];
+                $fields['wholesale_price_laar'] = ($w === null || $w === '') ? null : (int) round(((float) $w) * 100);
+            }
+
             // Scan codes are absent-means-leave-alone, not absent-means-clear.
             //
             // The item editor has a SKU box per size and no barcode box at all,

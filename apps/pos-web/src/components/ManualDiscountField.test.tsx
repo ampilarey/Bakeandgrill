@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ManualDiscountField } from "./ManualDiscountField";
 
 function Harness({
@@ -175,5 +175,39 @@ describe("percent mode", () => {
     await user.click(screen.getByRole("button", { name: "%" }));
     expect(screen.getByLabelText("Discount percent")).toHaveValue("20");
     expect(screen.getByTestId("amount")).toHaveTextContent("30.00");
+  });
+});
+
+describe("the Wholesale price button", () => {
+  it("fills the discount with the saving under its own reason, and takes it off again", async () => {
+    const { ManualDiscountField, WHOLESALE_REASON } = await import("./ManualDiscountField");
+    const { render, screen, fireEvent } = await import("@testing-library/react");
+    const setAmount = vi.fn();
+    const setReason = vi.fn();
+    const controls = { manual_enabled: true, max_percent: 100, max_fixed_mvr: 0, reason_required: true, reasons: ["Staff meal"] };
+    const { rerender } = render(
+      <ManualDiscountField discountAmount="" setDiscountAmount={setAmount} discountReason={null} setDiscountReason={setReason}
+        discountControls={controls} subtotal={650} wholesaleSaving={50} />,
+    );
+    fireEvent.click(screen.getByTestId("wholesale-price-button"));
+    expect(setAmount).toHaveBeenCalledWith("50.00");
+    expect(setReason).toHaveBeenCalledWith(WHOLESALE_REASON);
+
+    rerender(
+      <ManualDiscountField discountAmount="50.00" setDiscountAmount={setAmount} discountReason={WHOLESALE_REASON} setDiscountReason={setReason}
+        discountControls={controls} subtotal={650} wholesaleSaving={50} />,
+    );
+    expect(screen.getByTestId("wholesale-price-button").textContent).toContain("Wholesale price is on");
+    fireEvent.click(screen.getByTestId("wholesale-price-button"));
+    expect(setAmount).toHaveBeenLastCalledWith("");
+    expect(setReason).toHaveBeenLastCalledWith(null);
+  });
+
+  it("is not offered when no line has a wholesale price", async () => {
+    const { ManualDiscountField } = await import("./ManualDiscountField");
+    const { render, screen } = await import("@testing-library/react");
+    render(<ManualDiscountField discountAmount="" setDiscountAmount={() => undefined}
+      discountControls={{ manual_enabled: true, max_percent: 100, max_fixed_mvr: 0, reason_required: false, reasons: [] }} subtotal={100} />);
+    expect(screen.queryByTestId("wholesale-price-button")).toBeNull();
   });
 });

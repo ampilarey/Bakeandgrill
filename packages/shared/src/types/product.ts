@@ -19,6 +19,8 @@ export type Variant = {
   barcode?: string | null;
   is_active: boolean;
   sort_order?: number;
+  /** Staff only: what a wholesale buyer pays for one of this size (MVR). */
+  wholesale_price?: number | null;
   /**
    * Whether a customer can pick this size right now. Combines the owner's
    * "sold out today" switch with the shared ingredient pool, which sizes draw
@@ -87,6 +89,8 @@ export type MenuItem = {
   packaging_options?: PackagingOption[];
   has_variants?: boolean;
   variants?: Variant[];
+  /** Staff only: what a wholesale buyer pays for one (MVR); a size's own comes first. */
+  wholesale_price?: number | null;
   image_url?: string | null;
   /** Card-sized crop when available; fall back to image_url. */
   thumb_url?: string | null;

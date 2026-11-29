@@ -125,7 +125,7 @@ describe('reordering sizes', () => {
     expect(screen.getByTestId('mie-variants').querySelector('table')).toBeNull();
     for (const card of cards) {
       const names = Array.from(card.querySelectorAll('.mie-var-label')).map((el) => el.textContent);
-      expect(names).toEqual(['Name *', 'Price *', 'Cost', 'SKU', 'Uses of the recipe']);
+      expect(names).toEqual(['Name *', 'Price *', 'Cost', 'Wholesale price', 'SKU', 'Uses of the recipe']);
     }
     // Stock boxes show only for a size whose stock is counted.
     expect(screen.queryByText('In stock')).toBeNull();

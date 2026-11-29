@@ -361,6 +361,24 @@ export const GUIDES: Guide[] = [
 
   // ── Menu ──────────────────────────────────────────────────────────────────
   {
+    id: 'menu-wholesale-price',
+    page: '/menu',
+    title: 'Set a wholesale price on a dish',
+    open: { to: '/menu', label: 'Open Menu Items' },
+    steps: [
+      'Open Manage → Menu Items and tap the dish.',
+      'Under the price, type Wholesale price (MVR, optional). For a dish with sizes, each size card has its own Wholesale price box.',
+      'Tap Save.',
+    ],
+    notes: [
+      'It is what a wholesale buyer pays for one. A size with no wholesale price of its own uses the dish\'s.',
+      'Shops use it when they have no rate of their own on the dish.',
+      'On the till, Wholesale price under Discounts and rewards takes the ticket down to these prices. It is a discount like any other: the same permission, limit and approval apply.',
+      'Customers never see it.',
+    ],
+    words: 'wholesale price bulk buyer dish size till discount reseller',
+  },
+  {
     id: 'menu-photo',
     page: '/menu',
     title: 'Add or change a dish photo',
@@ -1134,6 +1152,24 @@ export const GUIDES: Guide[] = [
       'An item\'s own rate wins over the shop\'s usual commission. Rates by item lists what the shop pays you and keeps for every item.',
     ],
     words: 'wholesale shop add new commission rate percent per item different rates consignment credit limit reseller',
+  },
+  {
+    id: 'wholesale-reseller',
+    page: '/wholesale',
+    title: 'Sell to a reseller who buys outright',
+    open: { to: '/wholesale/shops', label: 'Open Shops' },
+    steps: [
+      'Open Wholesale → Shops and tap Add shop.',
+      'Under How they work with you tap Buys from you, then fill in the name, phone and credit limit.',
+      'On each dish (Menu → the dish → Wholesale price) type what a wholesale buyer pays, or set the reseller\'s own rates under Rates by item on its page.',
+      'Tap Send to a shop, pick the reseller, add the items and tap Send. The whole delivery is billed at once.',
+    ],
+    notes: [
+      'There is no count and no returns for a reseller: what you send is theirs.',
+      'A customer who buys a lot once and pays on the spot does not need an account. Ring it up on the till, open Discounts and rewards on the ticket and tap Wholesale price.',
+      'A party or an event is under Events & Catering, with a quote and a deposit.',
+    ],
+    words: 'wholesale reseller buys outright firm sale bulk buyer wholesale price account',
   },
   {
     id: 'wholesale-send',

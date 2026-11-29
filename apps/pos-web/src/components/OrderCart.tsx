@@ -88,6 +88,8 @@ type Props = {
   cartItems: CartItem[];
   setCartItems: (items: CartItem[]) => void;
   cartSubtotal: number;
+  /** What the ticket comes down by at wholesale prices (MVR); 0 when no line has one. */
+  wholesaleSaving?: number;
   cartTax: number;
   cartServiceCharge?: number;
   serviceChargeLabel?: string;
@@ -1225,6 +1227,7 @@ export function OrderCart(p: Props) {
                 }}
                 discountFieldError={p.discountFieldError}
                 subtotal={p.cartSubtotal}
+                wholesaleSaving={p.wholesaleSaving}
                 disabled={lockedReadOnly}
                 numpad
                 mutedColor={C.muted}
