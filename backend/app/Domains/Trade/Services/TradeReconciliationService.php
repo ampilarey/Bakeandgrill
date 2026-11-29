@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Trade\Services;
 
+use App\Models\TradeAccount;
 use App\Models\TradeDelivery;
 use App\Models\TradeDeliveryLine;
 use App\Models\User;
@@ -53,6 +54,8 @@ final class TradeReconciliationService
             }
 
             $byId = collect($linePayloads)->keyBy('line_id');
+            /** @var list<array{line: TradeDeliveryLine, qty: int}> $carryRows */
+            $carryRows = [];
             $hasMismatch = false;
             $mismatchLines = [];
 
@@ -65,34 +68,59 @@ final class TradeReconciliationService
                 }
 
                 $reportedSold = (int) $payload['reported_sold_qty'];
-                $countedReturn = (int) $payload['counted_return_qty'];
-                $qtyMissing = (int) ($payload['qty_missing'] ?? max(0, $line->qty_sent - $reportedSold - $countedReturn));
+                // Back good and back spoiled may be told apart on one line (2026-11-30).
+                $splitGood = isset($payload['returned_good_qty']) ? (int) $payload['returned_good_qty'] : null;
+                $splitWaste = isset($payload['returned_waste_qty']) ? (int) $payload['returned_waste_qty'] : null;
+                $split = $splitGood !== null || $splitWaste !== null;
+                $countedReturn = $split ? (int) $splitGood + (int) $splitWaste : (int) $payload['counted_return_qty'];
+                // Still on the shop's shelf: carried to a new delivery, neither sold nor back.
+                $carried = (int) ($payload['still_there_qty'] ?? 0);
+                $qtyMissing = (int) ($payload['qty_missing'] ?? max(0, $line->qty_sent - $reportedSold - $countedReturn - $carried));
 
-                if ($countedReturn < 0 || $reportedSold < 0 || $qtyMissing < 0) {
+                if ($carried > 0 && $locked->tradeAccount?->settlement_mode === TradeAccount::SETTLEMENT_FIRM_SALE) {
+                    throw ValidationException::withMessages([
+                        "lines.{$line->id}" => ['A firm sale is sold when it is sent: nothing stays at the shop on our account.'],
+                    ]);
+                }
+
+                if ($countedReturn < 0 || $reportedSold < 0 || $qtyMissing < 0 || $carried < 0 || (int) $splitGood < 0 || (int) $splitWaste < 0) {
                     throw ValidationException::withMessages([
                         "lines.{$line->id}" => ['Quantities cannot be negative.'],
                     ]);
                 }
 
-                // Physical split: sold (physical) + returned + missing = sent
-                $qtySold = $line->qty_sent - $countedReturn - $qtyMissing;
+                // Physical split: sold (physical) + returned + missing + still there = sent
+                $sentOriginally = (int) $line->qty_sent;
+                $qtySold = $sentOriginally - $countedReturn - $qtyMissing - $carried;
                 if ($qtySold < 0) {
                     throw ValidationException::withMessages([
                         "lines.{$line->id}" => [sprintf(
-                            '"%s": counted return (%d) plus missing (%d) exceeds quantity sent (%d).',
+                            '"%s": back (%d), not returned (%d) and still there (%d) come to more than was sent (%d).',
                             $line->item?->name ?? 'Item',
                             $countedReturn,
                             $qtyMissing,
-                            $line->qty_sent,
+                            $carried,
+                            $sentOriginally,
                         )],
                     ]);
+                }
+                // What stays at the shop leaves this delivery: its line is for what was counted.
+                if ($carried > 0) {
+                    $line->qty_sent = $sentOriginally - $carried;
+                    $carryRows[] = ['line' => $line, 'qty' => $carried];
                 }
 
                 $returnAction = $payload['return_action'] ?? null;
                 $qtyReturnedGood = 0;
                 $qtyReturnedWaste = 0;
 
-                if ($countedReturn > 0) {
+                if ($split) {
+                    $qtyReturnedGood = (int) $splitGood;
+                    $qtyReturnedWaste = (int) $splitWaste;
+                    $returnAction = $qtyReturnedGood > 0
+                        ? TradeDeliveryLine::ACTION_ACCEPT_TO_STOCK
+                        : ($qtyReturnedWaste > 0 ? TradeDeliveryLine::ACTION_REJECT_TO_WASTE : null);
+                } elseif ($countedReturn > 0) {
                     if (!in_array($returnAction, [
                         TradeDeliveryLine::ACTION_ACCEPT_TO_STOCK,
                         TradeDeliveryLine::ACTION_REJECT_TO_WASTE,
@@ -138,6 +166,8 @@ final class TradeReconciliationService
 
                 // Marking sold must NOT deduct stock again — goods left at dispatch.
                 $line->update([
+                    'qty_sent' => $line->qty_sent,
+                    'qty_carried' => $carried,
                     'reported_sold_qty' => $reportedSold,
                     'counted_return_qty' => $countedReturn,
                     'qty_sold' => $qtySold,
@@ -212,6 +242,8 @@ final class TradeReconciliationService
                 'self_reconciled' => $selfReconciled,
             ]);
 
+            $carry = $carryRows === [] ? null : $this->carryOver($locked, $carryRows, $actor);
+
             $this->audit->log(
                 'trade.delivery.reconciled',
                 'TradeDelivery',
@@ -221,6 +253,7 @@ final class TradeReconciliationService
                     'status' => TradeDelivery::STATUS_RECONCILED,
                     'has_mismatch' => $hasMismatch,
                     'self_reconciled' => $selfReconciled,
+                    'carried_to' => $carry?->delivery_number,
                 ],
                 array_filter([
                     'self_reconciled' => $selfReconciled ?: null,
@@ -242,5 +275,40 @@ final class TradeReconciliationService
 
             return $locked->fresh(['lines.item', 'lines.variant', 'tradeAccount.customer']);
         });
+    }
+
+    /**
+     * What a count left on the shop's shelf goes onto a new delivery, at the price and cost the
+     * goods went out at. Nothing moves in stock (it left when it was first sent), no text goes to
+     * the shop and the credit limit is not asked again: the goods were already there.
+     *
+     * @param list<array{line: TradeDeliveryLine, qty: int}> $rows
+     */
+    private function carryOver(TradeDelivery $from, array $rows, User $actor): TradeDelivery
+    {
+        $carry = TradeDelivery::create([
+            'trade_account_id' => $from->trade_account_id,
+            'delivery_number' => app(TradeDispatchService::class)->nextDeliveryNumber(),
+            'status' => TradeDelivery::STATUS_DISPATCHED,
+            'dispatched_at' => now(),
+            'dispatched_by' => $from->dispatched_by,
+            'driver_name' => $from->driver_name,
+            'notes' => 'Left at the shop after the count of ' . $from->delivery_number,
+            'idempotency_key' => 'carry:' . $from->id,
+            'carried_from_id' => $from->id,
+            'first_sent_at' => $from->first_sent_at ?? $from->dispatched_at,
+        ]);
+        foreach ($rows as $row) {
+            TradeDeliveryLine::create([
+                'trade_delivery_id' => $carry->id,
+                'item_id' => $row['line']->item_id,
+                'variant_id' => $row['line']->variant_id,
+                'qty_sent' => $row['qty'],
+                'unit_price_laar' => $row['line']->unit_price_laar,
+                'unit_cost_laar' => $row['line']->unit_cost_laar,
+            ]);
+        }
+
+        return $carry;
     }
 }

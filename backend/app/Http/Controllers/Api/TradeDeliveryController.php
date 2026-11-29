@@ -83,7 +83,7 @@ class TradeDeliveryController extends Controller
     public function exposure(int $accountId): JsonResponse
     {
         $account = TradeAccount::with('customer')->findOrFail($accountId);
-        if (! $account->customer) {
+        if (!$account->customer) {
             abort(404, 'Customer not found for this trade account.');
         }
 
@@ -108,7 +108,7 @@ class TradeDeliveryController extends Controller
         ]);
 
         $account = TradeAccount::with('customer')->findOrFail($validated['trade_account_id']);
-        if (! $account->is_active) {
+        if (!$account->is_active) {
             abort(422, 'This trade account is inactive.');
         }
 
@@ -142,6 +142,10 @@ class TradeDeliveryController extends Controller
             'lines.*.reported_sold_qty' => ['required', 'integer', 'min:0'],
             'lines.*.counted_return_qty' => ['required', 'integer', 'min:0'],
             'lines.*.qty_missing' => ['nullable', 'integer', 'min:0'],
+            // A visit count (2026-11-30): what is still on the shelf, and back good or spoiled apart.
+            'lines.*.still_there_qty' => ['nullable', 'integer', 'min:0'],
+            'lines.*.returned_good_qty' => ['nullable', 'integer', 'min:0'],
+            'lines.*.returned_waste_qty' => ['nullable', 'integer', 'min:0'],
             'lines.*.return_condition' => ['nullable', Rule::in([
                 'good', 'cold', 'damaged', 'wrong_item', 'undercooked', 'overcooked', 'missing', 'other',
             ])],
@@ -179,6 +183,8 @@ class TradeDeliveryController extends Controller
             'stamped_value_laar' => $d->relationLoaded('lines') ? $d->stampedValueLaar() : null,
             'shop_name' => $d->tradeAccount?->shop_name,
             'lines_count' => $d->lines_count ?? ($d->relationLoaded('lines') ? $d->lines->count() : null),
+            'carried_from_id' => $d->carried_from_id,
+            'first_sent_at' => ($d->first_sent_at ?? $d->dispatched_at)?->toIso8601String(),
             'created_at' => $d->created_at?->toIso8601String(),
         ];
 
@@ -196,6 +202,7 @@ class TradeDeliveryController extends Controller
                 'qty_returned_good' => $line->qty_returned_good,
                 'qty_returned_waste' => $line->qty_returned_waste,
                 'qty_missing' => $line->qty_missing,
+                'qty_carried' => (int) $line->qty_carried,
                 'reported_sold_qty' => $line->reported_sold_qty,
                 'counted_return_qty' => $line->counted_return_qty,
                 'return_condition' => $line->return_condition,

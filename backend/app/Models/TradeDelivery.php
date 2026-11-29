@@ -54,12 +54,15 @@ class TradeDelivery extends Model
         'unreconciled_alerted_at',
         'credit_override_reason',
         'credit_override_by',
+        'carried_from_id',
+        'first_sent_at',
     ];
 
     protected function casts(): array
     {
         return [
             'dispatched_at' => 'datetime',
+            'first_sent_at' => 'datetime',
             'expected_return_at' => 'datetime',
             'reconciled_at' => 'datetime',
             'reported_at' => 'datetime',

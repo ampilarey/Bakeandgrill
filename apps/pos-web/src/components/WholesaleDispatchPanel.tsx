@@ -9,8 +9,13 @@ import {
 } from '../api/trade';
 import { fetchItems } from '../api/menu';
 
+/** A thing that can be sent: a dish, or one size of a dish (each size is its own product). */
+type Sellable = { key: string; item_id: number; variant_id: number | null; name: string };
+
 type LineDraft = {
+  key: string;
   item_id: number;
+  variant_id: number | null;
   name: string;
   qty: number;
   price_laar: number | null;
@@ -30,7 +35,7 @@ export function WholesaleDispatchPanel({ onClose, canOverrideCredit }: Props) {
   const [accounts, setAccounts] = useState<PosTradeAccount[]>([]);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [exposure, setExposure] = useState<PosTradeExposure | null>(null);
-  const [menuItems, setMenuItems] = useState<Array<{ id: number; name: string }>>([]);
+  const [menuItems, setMenuItems] = useState<Sellable[]>([]);
   const [itemSearch, setItemSearch] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([]);
   const [driverName, setDriverName] = useState('');
@@ -42,7 +47,12 @@ export function WholesaleDispatchPanel({ onClose, canOverrideCredit }: Props) {
   useEffect(() => {
     void posFetchTradeAccounts().then((r) => setAccounts(r.data ?? [])).catch((e) => setError(e.message));
     void fetchItems().then((items) => {
-      setMenuItems((items ?? []).map((i) => ({ id: i.id, name: i.name })));
+      setMenuItems((items ?? []).flatMap((i): Sellable[] => {
+        const sizes = (i.variants ?? []).filter((v) => v.is_active !== false);
+        return sizes.length > 0
+          ? sizes.map((v) => ({ key: `${i.id}:${v.id}`, item_id: i.id, variant_id: v.id, name: `${i.name} (${v.name})` }))
+          : [{ key: `${i.id}:0`, item_id: i.id, variant_id: null, name: i.name }];
+      }));
     }).catch(() => undefined);
   }, []);
 
@@ -60,18 +70,23 @@ export function WholesaleDispatchPanel({ onClose, canOverrideCredit }: Props) {
     i.name.toLowerCase().includes(itemSearch.trim().toLowerCase()),
   ).slice(0, 8);
 
-  const addItem = async (item: { id: number; name: string }) => {
+  const setQty = (key: string, qty: number) =>
+    setLines((p) => p.map((l) => (l.key === key ? { ...l, qty: Math.max(0, Math.min(9999, Math.floor(qty) || 0)) } : l)));
+
+  const addItem = async (item: Sellable) => {
     if (!accountId) { setError('Pick a shop first.'); return; }
     setError('');
     try {
-      const preview = await posPreviewTradePrice(accountId, item.id);
+      const preview = await posPreviewTradePrice(accountId, item.item_id, item.variant_id);
       setLines((prev) => {
-        const existing = prev.find((l) => l.item_id === item.id);
+        const existing = prev.find((l) => l.key === item.key);
         if (existing) {
-          return prev.map((l) => l.item_id === item.id ? { ...l, qty: l.qty + 1 } : l);
+          return prev.map((l) => l.key === item.key ? { ...l, qty: l.qty + 1 } : l);
         }
         return [...prev, {
-          item_id: item.id,
+          key: item.key,
+          item_id: item.item_id,
+          variant_id: item.variant_id,
           name: item.name,
           qty: 1,
           price_laar: preview.found ? preview.price_laar : null,
@@ -89,6 +104,10 @@ export function WholesaleDispatchPanel({ onClose, canOverrideCredit }: Props) {
       setError('Pick a shop and add items.');
       return;
     }
+    if (lines.some((l) => l.qty < 1)) {
+      setError('Type how many of each item, or remove the line.');
+      return;
+    }
     if (lines.some((l) => l.price_laar == null)) {
       setError('Every line needs a wholesale price before sending.');
       return;
@@ -102,7 +121,7 @@ export function WholesaleDispatchPanel({ onClose, canOverrideCredit }: Props) {
         idempotency_key: `pos-dispatch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         driver_name: driverName.trim() || undefined,
         credit_override_reason: overrideReason.trim() || undefined,
-        lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty })),
+        lines: lines.map((l) => ({ item_id: l.item_id, variant_id: l.variant_id, qty: l.qty })),
       });
       setDoneMsg(`Sent ${res.delivery.delivery_number}`);
       setLines([]);
@@ -155,25 +174,34 @@ export function WholesaleDispatchPanel({ onClose, canOverrideCredit }: Props) {
         style={control}
       />
       {itemSearch.trim() && filtered.map((item) => (
-        <button key={item.id} type="button" onClick={() => void addItem(item)} style={itemBtn}>
+        <button key={item.key} type="button" onClick={() => void addItem(item)} style={itemBtn}>
           {item.name}
         </button>
       ))}
 
       <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
         {lines.map((line) => (
-          <div key={line.item_id} style={lineRow}>
-            <div style={{ flex: 1 }}>
+          <div key={line.key} style={lineRow}>
+            <div style={{ flex: '1 1 160px', minWidth: 0 }}>
               <div style={{ fontWeight: 600 }}>{line.name}</div>
               <div style={{ fontSize: 12, opacity: 0.7 }}>
                 {line.price_laar == null ? 'No price' : mvr(line.price_laar)}
                 {line.source === 'account_list' ? ' · shop price' : line.source === 'item_wholesale' ? ' · standard' : ' · from retail'}
               </div>
             </div>
-            <button type="button" style={qtyBtn} onClick={() => setLines((p) => p.map((l) => l.item_id === line.item_id ? { ...l, qty: Math.max(1, l.qty - 1) } : l))}>−</button>
-            <span style={{ minWidth: 28, textAlign: 'center', fontWeight: 700 }}>{line.qty}</span>
-            <button type="button" style={qtyBtn} onClick={() => setLines((p) => p.map((l) => l.item_id === line.item_id ? { ...l, qty: l.qty + 1 } : l))}>+</button>
-            <button type="button" style={{ ...qtyBtn, color: 'var(--color-danger, #b91c1c)' }} onClick={() => setLines((p) => p.filter((l) => l.item_id !== line.item_id))}>×</button>
+            <button type="button" aria-label={`One fewer ${line.name}`} style={qtyBtn} onClick={() => setQty(line.key, Math.max(1, line.qty - 1))}>−</button>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              aria-label={`How many ${line.name}`}
+              value={line.qty === 0 ? '' : line.qty}
+              onChange={(e) => setQty(line.key, Number(e.target.value))}
+              onFocus={(e) => e.target.select()}
+              style={qtyBox}
+            />
+            <button type="button" aria-label={`One more ${line.name}`} style={qtyBtn} onClick={() => setQty(line.key, line.qty + 1)}>+</button>
+            <button type="button" aria-label={`Remove ${line.name}`} style={{ ...qtyBtn, color: 'var(--color-danger, #b91c1c)' }} onClick={() => setLines((p) => p.filter((l) => l.key !== line.key))}>×</button>
           </div>
         ))}
       </div>
@@ -223,12 +251,16 @@ const itemBtn: React.CSSProperties = {
   padding: '0 12px', cursor: 'pointer', fontSize: 14,
 };
 const lineRow: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 8, padding: 10,
+  display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 10,
   background: '#fff', borderRadius: 12, border: '1px solid #e8e0d8',
 };
 const qtyBtn: React.CSSProperties = {
   minHeight: 44, minWidth: 44, borderRadius: 10, border: '1px solid #d6cfc4',
   background: '#faf7f2', fontSize: 18, fontWeight: 700, cursor: 'pointer',
+};
+const qtyBox: React.CSSProperties = {
+  width: 72, minHeight: 44, borderRadius: 10, border: '1px solid #d6cfc4', background: '#fff',
+  textAlign: 'center', fontSize: 16, fontWeight: 700, boxSizing: 'border-box',
 };
 const footer: React.CSSProperties = {
   marginTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,

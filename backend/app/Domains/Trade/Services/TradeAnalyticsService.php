@@ -377,6 +377,7 @@ final class TradeAnalyticsService
                 'shop_name' => $d->tradeAccount?->shop_name,
                 'trade_account_id' => $d->trade_account_id,
                 'dispatched_at' => $d->dispatched_at?->toIso8601String(),
+                'first_sent_at' => ($d->first_sent_at ?? $d->dispatched_at)?->toIso8601String(),
                 'days_outstanding' => $d->dispatched_at
                     ? $d->dispatched_at->diffInDays($asOf)
                     : null,

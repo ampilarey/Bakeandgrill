@@ -276,6 +276,10 @@ final class TradeDispatchService
         if ($delivery->status !== TradeDelivery::STATUS_DISPATCHED) {
             abort(422, 'Only a dispatched delivery can be cancelled.');
         }
+        // Goods carried over from a count are still at the shop: they are counted, never cancelled.
+        if ($delivery->carried_from_id !== null) {
+            abort(422, 'These goods were left at the shop after a count. Count them at the next visit instead of cancelling.');
+        }
 
         return DB::transaction(function () use ($delivery, $actor) {
             $locked = TradeDelivery::lockForUpdate()->with('lines.item', 'lines.variant')->findOrFail($delivery->id);
@@ -335,7 +339,7 @@ final class TradeDispatchService
         }
     }
 
-    private function nextDeliveryNumber(): string
+    public function nextDeliveryNumber(): string
     {
         $prefix = 'TD-' . now()->format('Ymd') . '-';
         $last = TradeDelivery::query()

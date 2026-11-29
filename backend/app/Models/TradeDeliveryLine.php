@@ -30,6 +30,7 @@ class TradeDeliveryLine extends Model
         'return_condition',
         'return_action',
         'return_idempotency_key',
+        'qty_carried',
     ];
 
     protected function casts(): array
@@ -44,6 +45,7 @@ class TradeDeliveryLine extends Model
             'qty_missing' => 'integer',
             'reported_sold_qty' => 'integer',
             'counted_return_qty' => 'integer',
+            'qty_carried' => 'integer',
         ];
     }
 

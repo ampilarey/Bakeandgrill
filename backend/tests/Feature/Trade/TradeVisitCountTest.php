@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Trade;
+
+use App\Domains\Permissions\PermissionCatalogSync;
+use App\Domains\Trade\Services\TradeCreditExposureService;
+use App\Models\Category;
+use App\Models\Customer;
+use App\Models\Item;
+use App\Models\Role;
+use App\Models\TradeAccount;
+use App\Models\TradeDelivery;
+use App\Models\User;
+use App\Models\WasteLog;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+/**
+ * Wholesale audit, 2026-11-30: a count at a visit says what sold, what is still on the shelf and
+ * what came back good or spoiled; what stays is carried to a new delivery and only what sold is
+ * billed.
+ */
+class TradeVisitCountTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private Customer $customer;
+
+    private TradeAccount $account;
+
+    private Item $item;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        PermissionCatalogSync::sync();
+        $role = Role::firstOrCreate(['slug' => 'owner'], ['name' => 'Owner', 'is_active' => true]);
+        $this->owner = User::create([
+            'name' => 'Owner', 'email' => 'vc-owner@test.local', 'phone' => '7722001',
+            'password' => Hash::make('password'), 'role_id' => $role->id,
+            'pin_hash' => Hash::make('1234'), 'is_active' => true,
+        ]);
+        $this->customer = Customer::create([
+            'name' => 'Corner Shop', 'phone' => '+9607722001', 'is_active' => true,
+            'credit_enabled' => true, 'credit_status' => 'active',
+            'credit_limit_laar' => 500000, 'credit_balance_laar' => 0, 'sms_opt_out' => false,
+        ]);
+        $this->account = TradeAccount::create([
+            'customer_id' => $this->customer->id, 'shop_name' => 'Corner Shop',
+            'contact_phone' => '+9607722001', 'default_discount_bp' => 1000, 'is_active' => true,
+        ]);
+        $cat = Category::create(['name' => 'Trade', 'slug' => 'trade-vc', 'is_active' => true]);
+        $this->item = Item::create([
+            'category_id' => $cat->id, 'name' => 'Rihaakuru jar', 'base_price' => 100.00, 'cost' => 40.00,
+            'sku' => 'RIHA-VC', 'is_active' => true, 'is_available' => true, 'track_stock' => true,
+            'availability_type' => 'stock_based', 'stock_quantity' => 50, 'wholesale_price_laar' => 8000,
+        ]);
+        Sanctum::actingAs($this->owner, ['staff']);
+    }
+
+    /** @return array{0: int, 1: int} */
+    private function send(int $qty = 10, string $key = 'vc-1'): array
+    {
+        $res = $this->postJson('/api/trade/deliveries/dispatch', [
+            'trade_account_id' => $this->account->id,
+            'idempotency_key' => $key,
+            'lines' => [['item_id' => $this->item->id, 'qty' => $qty]],
+        ])->assertCreated();
+
+        return [(int) $res->json('delivery.id'), (int) $res->json('delivery.lines.0.id')];
+    }
+
+    public function test_what_stays_on_the_shelf_is_carried_to_a_new_delivery(): void
+    {
+        [$id, $lineId] = $this->send();
+        $stock = (int) $this->item->fresh()->stock_quantity;
+
+        $out = $this->postJson("/api/trade/deliveries/{$id}/reconcile", [
+            'lines' => [[
+                'line_id' => $lineId,
+                'reported_sold_qty' => 4,
+                'counted_return_qty' => 0,
+                'still_there_qty' => 5,
+                'returned_good_qty' => 0,
+                'returned_waste_qty' => 1,
+                'return_idempotency_key' => 'vc-ret-1',
+            ]],
+        ])->assertOk();
+
+        // The counted delivery is for what was counted: 4 sold, 1 spoiled, 5 carried.
+        $this->assertSame('reconciled', $out->json('delivery.status'));
+        $this->assertSame(5, $out->json('delivery.lines.0.qty_sent'));
+        $this->assertSame(4, $out->json('delivery.lines.0.qty_sold'));
+        $this->assertSame(1, $out->json('delivery.lines.0.qty_returned_waste'));
+        $this->assertSame(5, $out->json('delivery.lines.0.qty_carried'));
+        $this->assertFalse($out->json('delivery.has_mismatch'));
+        $this->assertSame(1, WasteLog::count());
+
+        $carry = TradeDelivery::where('carried_from_id', $id)->with('lines')->sole();
+        $this->assertSame(TradeDelivery::STATUS_DISPATCHED, $carry->status);
+        $this->assertSame(5, $carry->lines->sole()->qty_sent);
+        $this->assertSame(8000, $carry->lines->sole()->unit_price_laar);
+        $this->assertNotNull($carry->first_sent_at);
+        // Nothing moved in stock for what only stayed where it was.
+        $this->assertSame($stock, (int) $this->item->fresh()->stock_quantity);
+
+        // Held: 4 sold and not yet billed, 5 still on the shelf.
+        $held = app(TradeCreditExposureService::class)->unallocatedHoldingLaar($this->customer->fresh());
+        $this->assertSame(9 * 8000, $held);
+
+        // Goods left at a shop are counted, never cancelled.
+        $this->postJson("/api/trade/deliveries/{$carry->id}/cancel")->assertStatus(422);
+    }
+
+    public function test_good_and_spoiled_returns_are_told_apart_on_one_line(): void
+    {
+        [$id, $lineId] = $this->send();
+        $stock = (int) $this->item->fresh()->stock_quantity;
+
+        $out = $this->postJson("/api/trade/deliveries/{$id}/reconcile", [
+            'lines' => [[
+                'line_id' => $lineId,
+                'reported_sold_qty' => 5,
+                'counted_return_qty' => 0,
+                'returned_good_qty' => 3,
+                'returned_waste_qty' => 2,
+                'return_idempotency_key' => 'vc-ret-2',
+            ]],
+        ])->assertOk();
+
+        $this->assertSame(5, $out->json('delivery.lines.0.qty_sold'));
+        $this->assertSame(3, $out->json('delivery.lines.0.qty_returned_good'));
+        $this->assertSame(2, $out->json('delivery.lines.0.qty_returned_waste'));
+        $this->assertSame($stock + 3, (int) $this->item->fresh()->stock_quantity);
+        $this->assertSame(0, TradeDelivery::whereNotNull('carried_from_id')->count());
+    }
+
+    public function test_more_than_was_sent_is_refused(): void
+    {
+        [$id, $lineId] = $this->send();
+
+        $this->postJson("/api/trade/deliveries/{$id}/reconcile", [
+            'lines' => [[
+                'line_id' => $lineId,
+                'reported_sold_qty' => 4,
+                'counted_return_qty' => 0,
+                'still_there_qty' => 8,
+                'returned_good_qty' => 3,
+                'return_idempotency_key' => 'vc-ret-3',
+            ]],
+        ])->assertStatus(422);
+        $this->assertSame(0, TradeDelivery::whereNotNull('carried_from_id')->count());
+    }
+}

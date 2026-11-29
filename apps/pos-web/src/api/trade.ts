@@ -40,9 +40,12 @@ export type PosTradeDelivery = {
     id: number;
     item_id: number;
     item_name?: string;
+    variant_name?: string | null;
     qty_sent: number;
     unit_price_laar: number;
   }>;
+  carried_from_id?: number | null;
+  first_sent_at?: string | null;
 };
 
 export type PosResolvedPrice = {
@@ -63,8 +66,9 @@ export async function posFetchTradeExposure(accountId: number): Promise<{ exposu
 export async function posPreviewTradePrice(
   accountId: number,
   itemId: number,
+  variantId?: number | null,
 ): Promise<PosResolvedPrice> {
-  return request(`/admin/trade-accounts/${accountId}/price-preview?item_id=${itemId}`);
+  return request(`/admin/trade-accounts/${accountId}/price-preview?item_id=${itemId}${variantId ? `&variant_id=${variantId}` : ''}`);
 }
 
 export async function posDispatchTradeDelivery(body: {
@@ -72,7 +76,7 @@ export async function posDispatchTradeDelivery(body: {
   idempotency_key: string;
   driver_name?: string;
   credit_override_reason?: string;
-  lines: Array<{ item_id: number; qty: number }>;
+  lines: Array<{ item_id: number; variant_id?: number | null; qty: number }>;
 }): Promise<{ delivery: PosTradeDelivery }> {
   return request('/trade/deliveries/dispatch', { method: 'POST', body: JSON.stringify(body) });
 }
@@ -92,6 +96,9 @@ export async function posReconcileTradeDelivery(
     reported_sold_qty: number;
     counted_return_qty: number;
     qty_missing?: number;
+    still_there_qty?: number;
+    returned_good_qty?: number;
+    returned_waste_qty?: number;
     return_action?: string | null;
     return_condition?: string | null;
     return_idempotency_key: string;
