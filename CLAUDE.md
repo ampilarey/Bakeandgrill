@@ -2125,7 +2125,9 @@ Download PDF (the receipt page's PDF, its window opened inside the tap), Copy in
 (same day: "only 100 seen, no next"): `GET /api/orders` answers with Laravel's paginator, whose `last_page` and `total`
 sit beside `data`, while every screen read `meta`; `fetchOrders()` now builds `meta` from them, which also puts the
 dashboard's open-orders count right past one page, and the page says "640 orders · page 2 of 7". From 768px the filter
-row is a wrapping row again (`.mobile-filters-body` lost its `display: flex` to a `revert-layer`). `ReceiptsAllTillsTest`, `OrdersPage.test.tsx`.
+row is a wrapping row again (`.mobile-filters-body` lost its `display: flex` to a `revert-layer`). A held ticket's
+Resume is inside View only (owner, 2026-11-29: "whats the use of resume?"; on the list it sat beside View and only
+turned Held to Pending, with no payment and nothing sent to the kitchen); never put a status change on the list's rows. `ReceiptsAllTillsTest`, `OrdersPage.test.tsx`.
 
 ## Date presets end with All
 

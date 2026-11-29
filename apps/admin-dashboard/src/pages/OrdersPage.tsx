@@ -72,11 +72,6 @@ function timeAgo(iso: string) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-function canQuickAdvanceStatus(status: string, can: (slug?: string) => boolean): boolean {
-  if (status === 'held') return can('pos.hold_resume') || can('orders.manage');
-  return false;
-}
-
 const SEND_BILL_TYPES = new Set(['dine_in', 'takeaway', 'online_pickup', 'delivery']);
 const SEND_BILL_STATUSES = new Set(['ready', 'preparing', 'in_progress', 'pending', 'payment_pending', 'held']);
 
@@ -1050,27 +1045,12 @@ export function OrdersPage() {
     : dateFrom === today() && dateTo === today() ? 'today'
       : dateFrom === daysAgo(1) && dateTo === daysAgo(1) ? 'yesterday'
         : dateFrom === daysAgo(6) && dateTo === today() ? 'week' : '';
-  const [quickActing, setQuickActing] = useState<number | null>(null);
   const [smsBusy, setSmsBusy] = useState<number | null>(null);
   const [rowToast, setRowToast] = useState<{ id: number; msg: string } | null>(null);
 
   const showRowToast = (id: number, msg: string) => {
     setRowToast({ id, msg });
     setTimeout(() => setRowToast(null), 2500);
-  };
-
-  const quickAdvance = async (o: Order) => {
-    if (o.status !== 'held') return;
-    setQuickActing(o.id);
-    try {
-      await resumeOrder(o.id);
-      void load();
-    } catch { /* non-blocking */ } finally { setQuickActing(null); }
-  };
-
-  const quickLabel = (status: string): string | null => {
-    if (status === 'held') return 'Resume';
-    return null;
   };
 
   const sendSmsReceipt = async (o: Order) => {
@@ -1331,11 +1311,6 @@ export function OrdersPage() {
               ]}
               actions={<>
                 <OrderFlags o={o} />
-                {quickLabel(o.status) && canQuickAdvanceStatus(o.status, can) && (
-                  <Btn small disabled={quickActing === o.id} onClick={() => void quickAdvance(o)}>
-                    {quickActing === o.id ? '…' : quickLabel(o.status)}
-                  </Btn>
-                )}
                 <Btn small variant="ghost" onClick={() => setSelectedId(o.id)}>View</Btn>
               </>}
             />
@@ -1416,23 +1391,6 @@ export function OrdersPage() {
                   </td>
                   <td style={{ padding: '8px 12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
-                      {/* Quick status advance */}
-                      {quickLabel(o.status) && canQuickAdvanceStatus(o.status, can) && (
-                        <button
-                          onClick={() => void quickAdvance(o)}
-                          disabled={quickActing === o.id}
-                          title="Advance order to next status"
-                          style={{
-                            fontSize: 11, fontWeight: 700, padding: '4px 8px',
-                            borderRadius: 7, border: '1px solid var(--color-primary)',
-                            background: quickActing === o.id ? 'var(--color-bg)' : 'rgba(183,75,12,0.1)',
-                            color: 'var(--color-primary)', cursor: 'pointer', whiteSpace: 'nowrap',
-                            opacity: quickActing === o.id ? 0.6 : 1,
-                          }}
-                        >
-                          {quickActing === o.id ? '…' : quickLabel(o.status)}
-                        </button>
-                      )}
                       {/* Receipt SMS */}
                       {canSendReceipt && (o.customer?.phone ?? o.customer_phone) && (
                         <button

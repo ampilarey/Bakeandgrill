@@ -110,11 +110,11 @@ describe('OrdersPage', () => {
     open.mockRestore();
   });
 
-  it('shows row quick Resume for held orders', async () => {
+  it('keeps Resume off the list: it is inside View only', async () => {
+    // Owner, 2026-11-29: "whats the use of resume?" On the list it only changed Held to Pending, a tap away from View.
     renderWithRouter(<OrdersPage />);
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Resume$/i })).toBeTruthy();
-    });
+    await screen.findByText('#ORD-42');
+    expect(screen.queryByRole('button', { name: /^Resume$/i })).toBeNull();
   });
 
   it('shows how each order was paid', async () => {
