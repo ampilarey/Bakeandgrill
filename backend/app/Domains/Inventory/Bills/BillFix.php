@@ -20,7 +20,7 @@ use Throwable;
  */
 class BillFix
 {
-    public const HELP = "Send what to change, one fix a row:\n"
+    public const HELP = "Send what to change, one fix a row. <b>The number in front is the item's number on the card</b>: 1 for the first item, 2 for the second.\n"
         . "<code>shop STO Trading</code>\n"
         . "<code>date 2026-11-29</code>\n"
         . "<code>bill 10442</code>\n"

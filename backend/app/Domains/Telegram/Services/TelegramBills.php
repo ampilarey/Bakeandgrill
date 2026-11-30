@@ -364,7 +364,21 @@ class TelegramBills
             }
             $this->client->answerCallback($bot, $callbackId);
             $this->commands->awaitReply($link, ['action' => 'bill_fix', 'bill' => $bill->id]);
-            $this->commands->send($link, \App\Domains\Inventory\Bills\BillFix::HELP);
+            // What this very bill is waiting for, as the line to send: nobody should have to work the wording out.
+            $tips = [];
+            foreach ($reader->present($bill)['data']['lines'] as $i => $line) {
+                $name = TelegramText::e((string) ($line['item']['name'] ?? $line['new_name']));
+                $own = TelegramText::e((string) ($line['item']['unit'] ?? $line['new_unit']));
+                if ($reader->unitsIn($line) === null && $reader->asksInner($line)) {
+                    $tips[] = '• ' . $name . ': how many ' . $own . ' in one ' . TelegramText::e($reader->innerName($line)) . '? Send <code>' . ($i + 1) . ' each 10</code> with your own number.';
+                } elseif ($reader->unitsIn($line) === null) {
+                    $tips[] = '• ' . $name . ': how many ' . $own . ' in one ' . TelegramText::e($line['unit']) . '? Send <code>' . ($i + 1) . ' pack 24</code> with your own number.';
+                }
+                if (!empty($line['unsure'])) {
+                    $tips[] = '• ' . $name . ' was hard to read. If it is right, send <code>' . ($i + 1) . ' ok</code>.';
+                }
+            }
+            $this->commands->send($link, ($tips === [] ? '' : "<b>For this bill:</b>\n" . implode("\n", $tips) . "\n\n") . \App\Domains\Inventory\Bills\BillFix::HELP);
 
             return;
         }

@@ -468,9 +468,12 @@ class TelegramBillsTest extends TestCase
         $this->press('pba:' . $bill->id);
         $this->assertSame(0, Purchase::count());
 
-        $this->press('pbs:' . $bill->id . '.0');
-        $this->assertStringContainsString('How many piece are in one 340 g pack?', $this->lastText('5550001'));
-        $this->telegramText($this->theBot, '5550001', '10')->assertOk();
+        // Fix something says the very line to send for this bill, and it works.
+        $this->press('pbf:' . $bill->id);
+        $help = $this->lastText('5550001');
+        $this->assertStringContainsString('Chicken Sausage: how many piece in one 340 g pack? Send <code>1 each 10</code>', $help);
+        $this->assertStringContainsString("The number in front is the item's number on the card", $help);
+        $this->telegramText($this->theBot, '5550001', '1 each 10')->assertOk();
         $this->assertStringContainsString('Pack: 1 ctn = 240 piece, so 240 piece at MVR 2.00 each', $this->lastText('5550001'));
         $this->press('pba:' . $bill->id);
 
