@@ -1379,7 +1379,7 @@ The prices are right, `pbk`, `data.prices_ok`, forgotten by any later fix) and `
 its unit** (`pbu`, buttons from `BillReader::NEW_UNITS` with the bill's guess said; `unit_ok` on the line), never given
 one silently. **Fix something** (`pbf`, await `bill_fix`, `App\Domains\Inventory\Bills\BillFix`): one fix a row typed
 in the chat (`shop …`, `date …`, `bill …`, `total …`, `2 item sugar`, `2 new Brown sugar`, `2 qty 5`, `2 unit kg`,
-`2 price 45`, `2 amount 90`, `2 pack 24`, `2 brand Lily`, `2 ok`, `2 remove`), the card sent again; it is on every
+`2 price 45`, `2 amount 90`, `2 pack 24`, `2 brand Lily`, `2 ok`, `2 remove`), the card sent again; the help is worded as "Wrong shop: shop the right name" and says they are examples (owner, same day: "Why sto came?", of a made-up shop name in it), under the lines this very bill is waiting for; it is on every
 card, so a hard-to-read line or a wrong total no longer needs Admin. A fixed unit is remembered with its wording
 (`bill_names.unit`, `BillNames::unitFor()`, learned in `createManual()` from the line's `unit` or its pack's name) and
 fills in when a later bill prints none. **What Approve makes is the owner's pick**: Purchasing → Settings → 7 · Reading

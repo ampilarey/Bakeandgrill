@@ -20,20 +20,21 @@ use Throwable;
  */
 class BillFix
 {
-    public const HELP = "Send what to change, one fix a row. <b>The number in front is the item's number on the card</b>: 1 for the first item, 2 for the second.\n"
-        . "<code>shop STO Trading</code>\n"
-        . "<code>date 2026-11-29</code>\n"
-        . "<code>bill 10442</code>\n"
-        . "<code>2 item sugar</code> (line 2 is this item of yours)\n"
-        . "<code>2 new Brown sugar</code> (a new item)\n"
-        . "<code>2 qty 5</code>\n"
-        . "<code>2 unit kg</code>\n"
-        . "<code>2 price 45</code> (the price of one)\n"
-        . "<code>2 amount 90</code> (the line's total)\n"
-        . "<code>2 pack 24</code> (how many in one pack)\n"
-        . "<code>2 each 10</code> (how many in one small pack inside the carton)\n"
-        . "<code>2 ok</code> (the line is right as read)\n"
-        . '<code>2 remove</code>';
+    public const HELP = "<b>How to type a fix.</b> These are only examples: nothing on your bill has changed. Use your own words and numbers, one fix a row. "
+        . "The number in front is the item's number on the card: 1 for the first item, 2 for the second.\n\n"
+        . "Wrong shop: <code>shop the right name</code>\n"
+        . "Wrong date: <code>date 2026-11-29</code>\n"
+        . "Wrong bill number: <code>bill the right number</code>\n"
+        . "Item 2 is one you already have: <code>2 item its name</code>\n"
+        . "Item 2 is a new item: <code>2 new its name</code>\n"
+        . "Wrong quantity: <code>2 qty 5</code>\n"
+        . "Wrong unit: <code>2 unit kg</code>\n"
+        . "Wrong price of one: <code>2 price 45</code>\n"
+        . "Wrong line total: <code>2 amount 90</code>\n"
+        . "How many in one pack: <code>2 pack 24</code>\n"
+        . "How many in one small pack inside a carton: <code>2 each 10</code>\n"
+        . "The line is right as read: <code>2 ok</code>\n"
+        . 'Take the line off: <code>2 remove</code>';
 
     /**
      * @return array{done: int, failed: list<string>}
