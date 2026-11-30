@@ -647,7 +647,7 @@ class TelegramCommands
                 'gp' => $this->cashier()->orderTap($link, $user, $id, $messageId, $arg),
                 'bl' => app(TelegramBuyingList::class)->privateTap($link, $user, $id, $messageId, $arg),
                 'kp', 'kc' => $this->kitchen()->handleCallback($link, $user, $id, $messageId, $action, $arg),
-                'pba', 'pbn', 'pbr', 'pbs', 'pbf', 'pbu', 'pbk' => app(TelegramBills::class)->tap($link, $user, $id, $messageId, $action, $arg),
+                'pba', 'pbn', 'pbr', 'pbs', 'pbf', 'pbu', 'pbk', 'pbi', 'pbm' => app(TelegramBills::class)->tap($link, $user, $id, $messageId, $action, $arg),
                 default => $this->extrasCallback($link, $user, $id, $messageId, $action, $arg),
             };
         } catch (Throwable $e) {

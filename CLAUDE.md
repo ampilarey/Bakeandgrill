@@ -1393,7 +1393,15 @@ asked (`asksInner()`, "how many piece in one 340 g pack", `setEachHolds()`, or `
 item as its own pack beside the carton's (`innerName()`, "340 g pack" = 10, made in `settle()`), so a later carton, box
 or loose pack of it asks nothing. The reader's own `pack_size` never stands in for it (24 there was packs, not
 sausages); a person's figure (`pack_ok`) wins over both. A new item's quantity stays in the unit the bill suggested when
-another is picked (`setNewUnit()`: 1 bottle of an item counted in g is a bottle of 3000 g, never 1 g). A question on the card says which item it is for, in its words and on each button
+another is picked (`setNewUnit()`: 1 bottle of an item counted in g is a bottle of 3000 g, never 1 g). **Fix is buttons, then one value** (owner, same day, of the typed rows: "Still
+confused. Cant u make more easy. One item at a time. Or when clicked fix, what to fix, then I can write easily"):
+`pbf` sends What is wrong? (`fixMenu()`: The shop, The date, The bill no. and a button an item), `pbi` an item's parts
+(`fixItem()`: It is another item, Quantity, Unit, Price of one, How many in one pack or in one 340 g pack, It is right
+as read, Take this item off), and `pbm` either does it at once (remove, ok) or asks one question and keeps the row's
+start as the await's `prefix`, so only the value is typed ("new Name" after It is another item makes a new item);
+`BillFix::apply()` is still what changes the bill, and its typed rows are still taken but no longer shown. The card
+asks its own questions item by item, in the card's order. Never put a list of codes to type in front of the owner
+again. A question on the card says which item it is for, in its words and on each button
 ("2: bottle"; owner, same day: "This bottom part (g, kg…) is for item 1 or 2?"), and a unit is compared by its word, not
 its spelling (`BillReader::unitWord()`, `SAME_UNIT`: "btl" is bottle, "pcs" is piece), so a bill's BTL for an item
 counted in bottles is its own unit and is never sent on as a pack. A new thing to check on a bill is a list in `review()`

@@ -364,9 +364,18 @@ class TelegramBillsTest extends TestCase
         $this->press('pba:' . $bill->id);
         $this->assertSame(1, Purchase::count());
 
+        // Fix by buttons: what is wrong, which part, then only the value is typed.
         $this->press('pbf:' . $bill->id);
-        $this->assertStringContainsString('2 unit kg', $this->lastText('5550001'));
-        $this->telegramText($this->theBot, '5550001', '1 unit kg')->assertOk();
+        $menu = $this->sent('5550001');
+        $menu = end($menu);
+        $this->assertStringContainsString('What is wrong?', $menu['text']);
+        $this->assertSame('pbi:' . $bill->id . '.0', collect($menu['reply_markup']['inline_keyboard'])->flatten(1)->firstWhere('text', '1. Sugar')['callback_data']);
+        $this->press('pbi:' . $bill->id . '.0');
+        $this->assertStringContainsString('<b>1. Sugar</b>: what is wrong?', $this->lastEdit()['text']);
+        $this->assertStringContainsString('pbm:' . $bill->id . '.0.unit', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbm:' . $bill->id . '.0.unit');
+        $this->assertStringContainsString('Sugar: type the unit it was bought in', $this->lastEdit()['text']);
+        $this->telegramText($this->theBot, '5550001', 'kg')->assertOk();
         $card = $this->sent('5550001');
         $card = end($card);
         $this->assertStringContainsString('Goes in as <b>2000 g</b>', $card['text']);
@@ -469,11 +478,13 @@ class TelegramBillsTest extends TestCase
         $this->assertSame(0, Purchase::count());
 
         // Fix something says the very line to send for this bill, and it works.
+        // By Fix: the item, then "How many in one 340 g pack", then just the number.
         $this->press('pbf:' . $bill->id);
-        $help = $this->lastText('5550001');
-        $this->assertStringContainsString('Chicken Sausage: how many piece in one 340 g pack? Send <code>1 each 10</code>', $help);
-        $this->assertStringContainsString("The number in front is the item's number on the card", $help);
-        $this->telegramText($this->theBot, '5550001', '1 each 10')->assertOk();
+        $this->press('pbi:' . $bill->id . '.0');
+        $this->assertStringContainsString('How many in one 340 g pack', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbm:' . $bill->id . '.0.each');
+        $this->assertStringContainsString('how many piece are in one 340 g pack? Type just the number', $this->lastEdit()['text']);
+        $this->telegramText($this->theBot, '5550001', '10')->assertOk();
         $this->assertStringContainsString('Pack: 1 ctn = 240 piece, so 240 piece at MVR 2.00 each', $this->lastText('5550001'));
         $this->press('pba:' . $bill->id);
 
@@ -531,5 +542,46 @@ class TelegramBillsTest extends TestCase
         $item = InventoryItem::where('name', 'Synthetic Vinegar')->firstOrFail();
         $this->assertEquals(1, $item->fresh()->current_stock);
         $this->assertSame(0, $item->purchaseUnits()->count());
+    }
+
+    /** Owner, 2026-11-30: "One item at a time. Or when clicked fix, what to fix, then I can write easily". */
+    public function test_questions_go_item_by_item_and_fix_is_buttons_then_one_value(): void
+    {
+        $sausage = InventoryItem::create(['name' => 'Chicken Sausage', 'unit' => 'piece', 'is_active' => true]);
+        $rice = InventoryItem::create(['name' => 'Basmati rice', 'unit' => 'kg', 'is_active' => true]);
+        $this->reader($this->answer([
+            ['name' => 'CHICKEN SAUSAGES (24X340 GM)', 'item_id' => $sausage->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 1, 'unit' => 'ctn', 'pack_size' => 0,
+                'inner_per_unit' => 24, 'each_size' => 340, 'each_unit' => 'g', 'unit_price' => 480, 'amount' => 480, 'gst' => true, 'unsure' => false],
+            ['name' => 'VINEGAR', 'item_id' => 0, 'new_name' => 'Vinegar', 'new_unit' => 'bottle', 'quantity' => 1, 'unit' => 'btl', 'pack_size' => 0, 'unit_price' => 95, 'amount' => 95, 'gst' => true, 'unsure' => false],
+        ], ['total' => 575]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        // Item 1's question comes before item 2's.
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('Item 1, Chicken Sausage.', $card);
+        $this->assertStringNotContainsString('The buttons below are for item 2', $card);
+
+        // The shop, by its button.
+        $this->press('pbf:' . $bill->id);
+        $this->press('pbm:' . $bill->id . '.0.shop');
+        $this->assertStringContainsString('right name', $this->lastEdit()['text']);
+        $this->telegramText($this->theBot, '5550001', 'Happy Market')->assertOk();
+        $this->assertSame('Happy Market', $bill->fresh()->data['shop']);
+
+        // Item 2 is one already on file, then a new one again by typing "new".
+        $this->press('pbf:' . $bill->id);
+        $this->press('pbi:' . $bill->id . '.1');
+        $this->press('pbm:' . $bill->id . '.1.item');
+        $this->telegramText($this->theBot, '5550001', 'basmati rice')->assertOk();
+        $this->assertSame($rice->id, $bill->fresh()->data['lines'][1]['item_id']);
+        $this->press('pbm:' . $bill->id . '.1.item');
+        $this->telegramText($this->theBot, '5550001', 'new White vinegar')->assertOk();
+        $this->assertNull($bill->fresh()->data['lines'][1]['item_id']);
+        $this->assertSame('White vinegar', $bill->fresh()->data['lines'][1]['new_name']);
+
+        // Take it off with one tap.
+        $this->press('pbm:' . $bill->id . '.1.remove');
+        $this->assertCount(1, $bill->fresh()->data['lines']);
     }
 }
