@@ -1100,6 +1100,7 @@ export const GUIDES: Guide[] = [
       'Weights and volumes are turned into the item\'s own unit by themselves: kg into g, litres into ml. Nothing to set up.',
       'A line such as (24X340 GM) is read as a carton of 24 packs of 340 g. For an item you count in pieces the bot asks only how many are in one 340 g pack. Send 10 and it works out 240 for the carton. Both sizes are remembered, so the next bill asks nothing.',
       'For an item counted by weight nothing is asked: 24 packs of 340 g go in as 8160 g.',
+      'A liquid sold by weight for an item you count in ml, such as a 3 kg bottle of vinegar: the bot asks how many ml are in one bottle and offers It is 3000 ml. Tap it, or tap Another number.',
       'A price about 5 times higher or lower than the last time you bought that item is marked, and Approve waits. Fix the quantity or unit, or tap The prices are right.',
       'A unit you fix is remembered: the next bill with that wording is read the same way.',
       'Want to look every order over before the stock moves? Purchasing → Settings → 7 · Reading bills → Approve on the staff bot makes → A draft. Approve then saves a draft you receive under Purchasing → Orders.',

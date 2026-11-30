@@ -584,4 +584,29 @@ class TelegramBillsTest extends TestCase
         $this->press('pbm:' . $bill->id . '.1.remove');
         $this->assertCount(1, $bill->fresh()->data['lines']);
     }
+
+    /** Owner, 2026-11-30: "it clearly says uom is btl, and qty is 1. So can ask how many ml in 3 kg bottles". */
+    public function test_a_bottle_sized_by_weight_for_an_item_counted_in_ml_is_asked_as_a_bottle_with_the_litre_offered(): void
+    {
+        $this->reader($this->answer([
+            ['name' => 'SYNTHETIC VINEGAR YAKIN (6X3 KG)', 'item_id' => 0, 'new_name' => 'Synthetic Vinegar', 'new_unit' => 'bottle', 'quantity' => 1, 'unit' => 'BTL', 'pack_size' => 0,
+                'inner_per_unit' => 1, 'each_size' => 3, 'each_unit' => 'kg', 'unit_price' => 95, 'amount' => 95, 'gst' => true, 'unsure' => false],
+        ], ['total' => 95]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $this->press('pbu:' . $bill->id . '.0.ml');
+        $card = $this->lastEdit();
+        $this->assertStringContainsString('how many ml are in one <b>bottle (3 kg)</b> of Synthetic Vinegar?', $card['text']);
+        $this->assertStringContainsString('3 kg is about 3000 ml', $card['text']);
+        $this->assertStringNotContainsString('3 kg pack', $card['text']);
+        $this->assertSame('pbv:' . $bill->id . '.0', collect($card['reply_markup']['inline_keyboard'])->flatten(1)->firstWhere('text', 'It is 3000 ml')['callback_data']);
+
+        $this->press('pbv:' . $bill->id . '.0');
+        $this->assertStringContainsString('= 3000 ml', $this->lastEdit()['text']);
+        $this->press('pba:' . $bill->id);
+        $item = InventoryItem::where('name', 'Synthetic Vinegar')->firstOrFail();
+        $this->assertSame('ml', $item->unit);
+        $this->assertEquals(3000, $item->fresh()->current_stock);
+    }
 }

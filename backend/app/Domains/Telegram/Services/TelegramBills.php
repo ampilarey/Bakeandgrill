@@ -193,7 +193,7 @@ class TelegramBills
                     : '   On the bill: each is ' . $each;
             }
             if ($in === null && $reader->asksInner($line)) {
-                $lines[] = '   Pack: how many ' . $e($own) . ' in one ' . $e($reader->innerName($line)) . ' is not known yet';
+                $lines[] = '   Pack: how many ' . $e($own) . ' in one ' . $e($reader->innerLabel($line)) . ' is not known yet';
             } elseif ($in === null) {
                 $lines[] = '   Pack: how many ' . $e($own) . ' in one ' . $e($unit) . ' is not known yet';
             } elseif ($check['how'] === 'converted') {
@@ -283,14 +283,22 @@ class TelegramBills
             $line = $data['lines'][$i];
             $lines[] = '';
             // The bill spelt the pack out: only what one inner pack holds is asked, and the rest is worked out.
-            $one = $reader->asksInner($line) ? $reader->innerName($line) : $line['unit'];
+            $one = $reader->asksInner($line) ? $reader->innerLabel($line) : $line['unit'];
             $lines[] = '👇 <b>Item ' . ($i + 1) . ', ' . TelegramText::e($nameOf($line)) . '.</b> Before this can be approved: how many ' . TelegramText::e($unitOf($line)) . ' are in one <b>' . TelegramText::e($one) . '</b> of ' . TelegramText::e($nameOf($line)) . '?'
                 . ($reader->asksInner($line) && $line['inner_per_unit'] > 1
                     ? ' The ' . TelegramText::e($line['unit']) . ' of ' . $qty((float) $line['inner_per_unit']) . ' is worked out from it, and both are remembered.'
                     : '');
+            // By weight on the bill, by volume on the shelf: a kilo of a liquid is about a litre, offered as one tap.
+            $guess = $reader->liquidGuess($line);
+            $rows = [];
+            if ($guess !== null) {
+                $lines[] = 'For a liquid like water, vinegar or juice, ' . $qty((float) $line['each_size']) . ' ' . TelegramText::e($line['each_unit']) . ' is about ' . $qty($guess) . ' ' . TelegramText::e($unitOf($line)) . '.';
+                $rows[] = [['text' => 'It is ' . $qty($guess) . ' ' . $unitOf($line), 'callback_data' => 'pbv:' . $bill->id . '.' . $i]];
+            }
 
             return [implode("\n", $lines), [
-                [['text' => 'Say how many in one ' . $one, 'callback_data' => 'pbs:' . $bill->id . '.' . $i]],
+                ...$rows,
+                [['text' => ($guess !== null ? 'Another number' : 'Say how many in one ' . $one), 'callback_data' => 'pbs:' . $bill->id . '.' . $i]],
                 [$fix],
                 [$open, $remove],
             ]];
@@ -364,7 +372,7 @@ class TelegramBills
         $rows = [
             [$b('It is another item', 'item'), $b('Quantity', 'qty')],
             [$b('Unit', 'unit'), $b('Price of one', 'price')],
-            [$b($inner ? 'How many in one ' . $reader->innerName($line) : 'How many in one pack', $inner ? 'each' : 'pack')],
+            [$b($inner ? 'How many in one ' . $reader->innerLabel($line) : 'How many in one pack', $inner ? 'each' : 'pack')],
         ];
         if (!empty($line['unsure'])) {
             $rows[] = [$b('✓ It is right as read', 'ok')];
@@ -463,7 +471,7 @@ class TelegramBills
                 'qty' => [$n . ' qty ', $name . ': type the right quantity. Now it is ' . $num((float) $line['quantity']) . '.'],
                 'unit' => [$n . ' unit ', $name . ': type the unit it was bought in, like kg, g, ctn, bottle, packet.'],
                 'price' => [$n . ' price ', $name . ': type the right price of one. Now it is ' . number_format((float) $line['unit_price'], 2) . '.'],
-                'each' => [$n . ' each ', $name . ': how many ' . $own . ' are in one ' . TelegramText::e($reader->innerName($line)) . '? Type just the number, like 10.'],
+                'each' => [$n . ' each ', $name . ': how many ' . $own . ' are in one ' . TelegramText::e($reader->innerLabel($line)) . '? Type just the number, like 10.'],
                 default => [$n . ' pack ', $name . ': how many ' . $own . ' are in one ' . TelegramText::e($line['unit'] !== '' ? $line['unit'] : 'pack') . '? Type just the number, like 24.'],
             };
             $this->client->answerCallback($bot, $callbackId);
@@ -473,8 +481,17 @@ class TelegramBills
             return;
         }
 
-        if ($action === 'pbu' || $action === 'pbk') {
-            if ($action === 'pbu') {
+        if ($action === 'pbu' || $action === 'pbk' || $action === 'pbv') {
+            if ($action === 'pbv') {
+                // The offered size (a kilo of a liquid as a litre), worked out again here, never taken from the button.
+                $guess = $reader->liquidGuess($reader->present($bill)['data']['lines'][$lineNo] ?? []);
+                if ($guess === null) {
+                    $this->client->answerCallback($bot, $callbackId, 'That item is no longer waiting for this.', true);
+
+                    return;
+                }
+                $reader->setEachHolds($bill, $lineNo, $guess);
+            } elseif ($action === 'pbu') {
                 $reader->setNewUnit($bill, $lineNo, $parts[2]);
             } else {
                 $reader->pricesChecked($bill);
@@ -496,7 +513,7 @@ class TelegramBills
             $this->client->answerCallback($bot, $callbackId);
             $inner = $reader->asksInner($line);
             $this->commands->awaitReply($link, ['action' => 'bill_pack', 'bill' => $bill->id, 'line' => $lineNo, 'inner' => $inner]);
-            $this->commands->send($link, 'How many ' . TelegramText::e((string) ($line['item']['unit'] ?? $line['new_unit'])) . ' are in one ' . TelegramText::e($inner ? $reader->innerName($line) : $line['unit']) . '? Send just the number, like ' . ($inner ? '10' : '24') . '.');
+            $this->commands->send($link, 'How many ' . TelegramText::e((string) ($line['item']['unit'] ?? $line['new_unit'])) . ' are in one ' . TelegramText::e($inner ? $reader->innerLabel($line) : $line['unit']) . '? Send just the number, like ' . ($inner ? '10' : '24') . '.');
 
             return;
         }

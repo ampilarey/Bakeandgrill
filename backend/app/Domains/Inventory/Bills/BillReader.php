@@ -343,6 +343,39 @@ class BillReader
     }
 
     /**
+     * The inner pack as a person is asked about it: "bottle (3 kg)" when the line was bought by the
+     * single one (owner, 2026-11-30: the bill's unit is BTL, so ask about a bottle, not a "3 kg pack"),
+     * "340 g pack" for the packs inside a carton.
+     */
+    public function innerLabel(array $line): string
+    {
+        $size = rtrim(rtrim(number_format((float) ($line['each_size'] ?? 0), 3, '.', ''), '0'), '.') . ' ' . ($line['each_unit'] ?? '');
+        $unit = self::unitWord((string) ($line['unit'] ?? ''));
+
+        return ($line['inner_per_unit'] ?? 0) <= 1 && $unit !== '' && MetricUnits::canon($unit) === null
+            ? $unit . ' (' . $size . ')'
+            : $this->innerName($line);
+    }
+
+    /**
+     * A weight on the bill for an item counted by volume, or the other way round: what one inner pack
+     * holds if a kilo is a litre, which is close for water, vinegar, milk, juice and sauces and is only
+     * ever offered, never assumed. Null when it is not that case.
+     */
+    public function liquidGuess(array $line): ?float
+    {
+        $own = (string) ($line['item']['unit'] ?? $line['new_unit'] ?? '');
+        $each = (string) ($line['each_unit'] ?? '');
+        if (!$this->asksInner($line)) {
+            return null;
+        }
+        $from = MetricUnits::factor($each, 'g') ?? MetricUnits::factor($each, 'ml');
+        $to = MetricUnits::factor($own, 'g') ?? MetricUnits::factor($own, 'ml');
+
+        return $from === null || $to === null || $to <= 0 ? null : round((float) $line['each_size'] * $from / $to, 4);
+    }
+
+    /**
      * How many of $own one of the line's unit holds, from what the bill says the pack is made of:
      * by weight or volume straight away (24 × 340 g), by count once someone has said what one
      * inner pack holds, now or on an earlier bill. Null when the bill gives no make-up or that is not known.

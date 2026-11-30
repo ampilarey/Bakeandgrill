@@ -1393,7 +1393,10 @@ asked (`asksInner()`, "how many piece in one 340 g pack", `setEachHolds()`, or `
 item as its own pack beside the carton's (`innerName()`, "340 g pack" = 10, made in `settle()`), so a later carton, box
 or loose pack of it asks nothing. The reader's own `pack_size` never stands in for it (24 there was packs, not
 sausages); a person's figure (`pack_ok`) wins over both. A new item's quantity stays in the unit the bill suggested when
-another is picked (`setNewUnit()`: 1 bottle of an item counted in g is a bottle of 3000 g, never 1 g). **Fix is buttons, then one value** (owner, same day, of the typed rows: "Still
+another is picked (`setNewUnit()`: 1 bottle of an item counted in g is a bottle of 3000 g, never 1 g). A single one bought by its own unit is asked about by that unit ("how many ml in one bottle (3 kg)",
+`innerLabel()`; owner, same day: "it clearly says uom is btl, and qty is 1"), and a weight on the bill for an item
+counted by volume, or the reverse, offers a kilo as a litre in one tap (`liquidGuess()`, `pbv`, "It is 3000 ml"), offered
+and never assumed. **Fix is buttons, then one value** (owner, same day, of the typed rows: "Still
 confused. Cant u make more easy. One item at a time. Or when clicked fix, what to fix, then I can write easily"):
 `pbf` sends What is wrong? (`fixMenu()`: The shop, The date, The bill no. and a button an item), `pbi` an item's parts
 (`fixItem()`: It is another item, Quantity, Unit, Price of one, How many in one pack or in one 340 g pack, It is right
