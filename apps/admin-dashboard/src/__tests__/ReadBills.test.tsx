@@ -69,7 +69,7 @@ const ready: PurchaseBill = {
     shop: 'Agora', bill_no: 'INV-77', date: '2026-11-10', total: 290, gst_total: 0, note: '', lines_total: 290, seen_before: null,
     lines: [
       line({}),
-      line({ name: 'C/COLA 500ML CTN', item_id: null, item: null, new_name: 'Cola 500ml', new_unit: 'bottle', quantity: 1, unit: 'carton', unit_price: 180, amount: 180 }),
+      line({ name: 'C/COLA 500ML CTN', item_id: null, item: null, brand: 'Coca-Cola', new_name: 'Cola 500ml', new_unit: 'bottle', quantity: 1, unit: 'carton', unit_price: 180, amount: 180 }),
     ] as never,
   },
 };
@@ -174,6 +174,8 @@ describe('Read bills', () => {
     // Only the flour counts until the cola has an item, so the totals disagree.
     expect(screen.getByTestId('manual-po-bill-match')).toHaveTextContent("The bill's total is MVR 290.00. These lines add up to MVR 110.00.");
     expect(screen.getByTestId('manual-po-bill-line-1')).toHaveTextContent('On the bill: C/COLA 500ML CTN · 1 carton × MVR 180.00 = MVR 180.00');
+    // The brand read off the bill shows before the new item is saved, and can be changed.
+    expect(screen.getByTestId('manual-po-bill-brand-1')).toHaveValue('Coca-Cola');
 
     fireEvent.click(screen.getByRole('button', { name: /Create Purchase Order|Create PO|^Create/ }));
     expect(await screen.findByText(/1 line from the bill has no item yet/)).toBeInTheDocument();

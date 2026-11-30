@@ -2171,7 +2171,18 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
                         }))}
                       />
                     ) : (
-                      <input disabled placeholder="Pick an item first" aria-label={`Brand for item ${idx + 1}`} style={inputFont({ ...manualBoxStyle, opacity: 0.6 })} />
+                      line.bill ? (
+                        /* From a bill, the brand was read with the line: shown and changeable before the item
+                           is picked or saved (owner, 2026-11-30: "why it didn't pick the brand for vinegar?";
+                           it had, and the box hid it until the new item was saved). */
+                        <input
+                          value={line.brand} placeholder="Brand on the bill" aria-label={`Brand for item ${idx + 1}`}
+                          data-testid={`manual-po-bill-brand-${idx}`} style={inputFont({ ...manualBoxStyle })}
+                          onChange={(e) => setManualPoForm((f) => ({ ...f, lines: f.lines.map((l, i) => (i === idx ? { ...l, brand: e.target.value } : l)) }))}
+                        />
+                      ) : (
+                        <input disabled placeholder="Pick an item first" aria-label={`Brand for item ${idx + 1}`} style={inputFont({ ...manualBoxStyle, opacity: 0.6 })} />
+                      )
                     )}
                     {/* The packet itself. A brand name is only a name until you
                         are standing in front of the shelf (owner, 2026-09-09). */}
