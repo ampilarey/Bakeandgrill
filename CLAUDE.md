@@ -1384,7 +1384,16 @@ card, so a hard-to-read line or a wrong total no longer needs Admin. A fixed uni
 (`bill_names.unit`, `BillNames::unitFor()`, learned in `createManual()` from the line's `unit` or its pack's name) and
 fills in when a later bill prints none. **What Approve makes is the owner's pick**: Purchasing → Settings → 7 · Reading
 bills → Approve on the staff bot makes (`bill_approve_as`, `BillReaderSettings::approveAs()`): a received order
-(the start) or a draft to receive under Purchasing → Orders. A new thing to check on a bill is a list in `review()`
+(the start) or a draft to receive under Purchasing → Orders. **A pack the bill spells out is not asked about** (owner,
+same day, of "CHICKEN SAUSAGES (24X340 GM)" bought by the carton for an item counted in pieces: "it didn't say how many
+sausages is one pack. Its 10"): the reader gives `inner_per_unit`, `each_size`, `each_unit` as printed (24, 340, g; 1
+when a single bottle out of a "6X3 KG" case was bought) and `BillReader::sized()` works the pack out: by weight or
+volume at once (24 × 340 g is 8160 g), by count from what one inner pack holds (`each_holds`), which is the only thing
+asked (`asksInner()`, "how many piece in one 340 g pack", `setEachHolds()`, or `2 each 10` in Fix) and is kept on the
+item as its own pack beside the carton's (`innerName()`, "340 g pack" = 10, made in `settle()`), so a later carton, box
+or loose pack of it asks nothing. The reader's own `pack_size` never stands in for it (24 there was packs, not
+sausages); a person's figure (`pack_ok`) wins over both. A new item's quantity stays in the unit the bill suggested when
+another is picked (`setNewUnit()`: 1 bottle of an item counted in g is a bottle of 3000 g, never 1 g). A new thing to check on a bill is a list in `review()`
 that `ready()` holds empty; a new fix is a case in `BillFix::one()` and a line in `HELP`; never a second converter
 beside `MetricUnits`. `TelegramBillsTest`, `BillReaderSettingsTest`, `ReadBills.test.tsx`, `BillReaderCard.test.tsx`.
 

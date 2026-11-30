@@ -196,7 +196,7 @@ type ManualPoLine = {
    * beside the boxes so the person checking can hold the two together, and
    * so a line with no item yet still says what it is.
    */
-  bill?: Pick<BillLine, 'name' | 'quantity' | 'unit' | 'unit_price' | 'amount' | 'unsure' | 'check'>;
+  bill?: Pick<BillLine, 'name' | 'quantity' | 'unit' | 'unit_price' | 'amount' | 'unsure' | 'check' | 'inner_per_unit' | 'each_size' | 'each_unit'>;
 };
 
 /** "2 carton × MVR 180.00 = MVR 360.00", as read off the bill. */
@@ -217,13 +217,23 @@ export function linesFromBill(lines: BillLine[], canAddItems: boolean): ManualPo
     // The brand on the bill; none read, the last one bought fills in as on any line.
     brand: b.brand ?? '',
     // The bill said how many are in the pack: the "what is a carton?" box comes filled.
-    newPackQty: b.pack_size && b.pack_size > 0 ? String(b.pack_size) : '',
+    // Worked out from the pack's make-up on the bill (24 × 340 g) comes first; never a size the bill gave in another unit.
+    newPackQty: (b.check?.how === 'sized' || b.check?.how === 'typed') && b.check.per
+      ? String(b.check.per)
+      : b.pack_size && b.pack_size > 0 && !(b.check && b.check.how === 'unknown') ? String(b.pack_size) : '',
     gst: b.gst,
     // The bill's price and unit are this purchase's: the last purchase's must not replace them.
     costTyped: true,
     unitTyped: true,
-    bill: { name: b.name, quantity: b.quantity, unit: b.unit, unit_price: b.unit_price, amount: b.amount, unsure: b.unsure, check: b.check },
+    bill: { name: b.name, quantity: b.quantity, unit: b.unit, unit_price: b.unit_price, amount: b.amount, unsure: b.unsure, check: b.check, inner_per_unit: b.inner_per_unit, each_size: b.each_size, each_unit: b.each_unit },
   }));
+}
+
+/** "1 ctn = 24 packs of 340 g": what the bill says the pack is made of, or null when it does not. */
+export function billPackText(b: NonNullable<ManualPoLine['bill']>): string | null {
+  if (!b.inner_per_unit || !b.each_size) return null;
+  const each = `${tidyNumber(b.each_size)} ${b.each_unit ?? ''}`.trim();
+  return b.inner_per_unit > 1 ? `1 ${b.unit || 'pack'} = ${tidyNumber(b.inner_per_unit)} packs of ${each}.` : `Each is ${each}.`;
 }
 
 /** The price of one gram is cents and less: shown with the decimals it needs. */
@@ -2011,6 +2021,7 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
                 {line.bill && (
                   <p style={{ fontSize: 12, color: line.bill.unsure ? 'var(--color-warning-strong)' : 'var(--color-text-secondary)', margin: '0 0 6px', lineHeight: 1.45 }} data-testid={`manual-po-bill-line-${idx}`}>
                     On the bill: {line.bill.name} · {billLineText(line.bill)}{line.bill.unsure ? '. This one was hard to read: check it.' : ''}
+                    {billPackText(line.bill) && <><br /><span data-testid={`manual-po-bill-pack-${idx}`}>{billPackText(line.bill)}</span></>}
                     {billCheckText(line.bill).goesIn && <><br /><span data-testid={`manual-po-bill-goes-in-${idx}`}>{billCheckText(line.bill).goesIn}</span></>}
                     {billCheckText(line.bill).price && (
                       <><br /><strong style={{ color: 'var(--color-warning-strong)' }} data-testid={`manual-po-bill-price-${idx}`}>{billCheckText(line.bill).price}</strong></>

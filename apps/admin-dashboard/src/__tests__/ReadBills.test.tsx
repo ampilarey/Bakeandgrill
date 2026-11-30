@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { PurchaseOrdersPage, billCheckText, billLineText, linesFromBill } from '../pages/PurchaseOrdersPage';
+import { PurchaseOrdersPage, billCheckText, billLineText, billPackText, linesFromBill } from '../pages/PurchaseOrdersPage';
 import { billSummary } from '../components/purchasebills/BillsToCheck';
 import type { PurchaseBill } from '../api/purchasing';
 
@@ -113,6 +113,13 @@ describe('Read bills', () => {
     expect(wrong.goesIn).toBeNull();
     expect(wrong.price).toBe("Last time it cost MVR 0.09 a g: the bill's price is about 1000 times more. Check the quantity and the unit.");
     expect(billCheckText(base)).toEqual({ goesIn: null, price: null });
+  });
+
+  it('says what the bill says a pack is made of', () => {
+    const base = { name: 'SAUSAGES (24X340 GM)', quantity: 1, unit: 'ctn', unit_price: 480, amount: 480, unsure: false };
+    expect(billPackText({ ...base, inner_per_unit: 24, each_size: 340, each_unit: 'g' })).toBe('1 ctn = 24 packs of 340 g.');
+    expect(billPackText({ ...base, unit: 'bottle', inner_per_unit: 1, each_size: 3, each_unit: 'kg' })).toBe('Each is 3 kg.');
+    expect(billPackText(base)).toBeNull();
   });
 
   it('sends each picked file and reads it, one after another', async () => {

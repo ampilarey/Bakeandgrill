@@ -185,7 +185,16 @@ class TelegramBills
             if (($line['brand'] ?? '') !== '') {
                 $lines[] = '   Brand: ' . $e($line['brand']);
             }
-            if ($in === null) {
+            // What the bill says the pack is made of: "(24X340 GM)".
+            if (($line['inner_per_unit'] ?? 0) > 0 && ($line['each_size'] ?? 0) > 0) {
+                $each = $qty((float) $line['each_size']) . ' ' . $e($line['each_unit']);
+                $lines[] = $line['inner_per_unit'] > 1
+                    ? '   On the bill: 1 ' . $e($unit) . ' = ' . $qty((float) $line['inner_per_unit']) . ' packs of ' . $each
+                    : '   On the bill: each is ' . $each;
+            }
+            if ($in === null && $reader->asksInner($line)) {
+                $lines[] = '   Pack: how many ' . $e($own) . ' in one ' . $e($reader->innerName($line)) . ' is not known yet';
+            } elseif ($in === null) {
                 $lines[] = '   Pack: how many ' . $e($own) . ' in one ' . $e($unit) . ' is not known yet';
             } elseif ($check['how'] === 'converted') {
                 // A weight or a volume: said in the item's own unit, as it will be recorded.
@@ -263,7 +272,7 @@ class TelegramBills
         }
         foreach ($review['new_packs'] as $i) {
             $line = $data['lines'][$i];
-            $adds[] = '• 1 ' . TelegramText::e($line['unit']) . ' of ' . TelegramText::e($nameOf($line)) . ' = ' . $qty((float) $line['pack_size']) . ' ' . TelegramText::e($unitOf($line));
+            $adds[] = '• 1 ' . TelegramText::e($line['unit']) . ' of ' . TelegramText::e($nameOf($line)) . ' = ' . $qty((float) $reader->unitsIn($line)) . ' ' . TelegramText::e($unitOf($line));
         }
 
         // A pack whose size the bill does not give: asked for, one at a time.
@@ -271,10 +280,15 @@ class TelegramBills
             $i = $review['ask_packs'][0];
             $line = $data['lines'][$i];
             $lines[] = '';
-            $lines[] = 'Before this can be approved: how many ' . TelegramText::e($unitOf($line)) . ' are in one <b>' . TelegramText::e($line['unit']) . '</b> of ' . TelegramText::e($nameOf($line)) . '?';
+            // The bill spelt the pack out: only what one inner pack holds is asked, and the rest is worked out.
+            $one = $reader->asksInner($line) ? $reader->innerName($line) : $line['unit'];
+            $lines[] = 'Before this can be approved: how many ' . TelegramText::e($unitOf($line)) . ' are in one <b>' . TelegramText::e($one) . '</b> of ' . TelegramText::e($nameOf($line)) . '?'
+                . ($reader->asksInner($line) && $line['inner_per_unit'] > 1
+                    ? ' The ' . TelegramText::e($line['unit']) . ' of ' . $qty((float) $line['inner_per_unit']) . ' is worked out from it, and both are remembered.'
+                    : '');
 
             return [implode("\n", $lines), [
-                [['text' => 'Say how many in one ' . $line['unit'], 'callback_data' => 'pbs:' . $bill->id . '.' . $i]],
+                [['text' => 'Say how many in one ' . $one, 'callback_data' => 'pbs:' . $bill->id . '.' . $i]],
                 [$fix],
                 [$open, $remove],
             ]];
@@ -376,8 +390,9 @@ class TelegramBills
                 return;
             }
             $this->client->answerCallback($bot, $callbackId);
-            $this->commands->awaitReply($link, ['action' => 'bill_pack', 'bill' => $bill->id, 'line' => $lineNo]);
-            $this->commands->send($link, 'How many ' . TelegramText::e((string) ($line['item']['unit'] ?? $line['new_unit'])) . ' are in one ' . TelegramText::e($line['unit']) . '? Send just the number, like 24.');
+            $inner = $reader->asksInner($line);
+            $this->commands->awaitReply($link, ['action' => 'bill_pack', 'bill' => $bill->id, 'line' => $lineNo, 'inner' => $inner]);
+            $this->commands->send($link, 'How many ' . TelegramText::e((string) ($line['item']['unit'] ?? $line['new_unit'])) . ' are in one ' . TelegramText::e($inner ? $reader->innerName($line) : $line['unit']) . '? Send just the number, like ' . ($inner ? '10' : '24') . '.');
 
             return;
         }
@@ -465,7 +480,11 @@ class TelegramBills
 
             return true;
         }
-        app(BillReader::class)->setPackSize($bill, (int) ($await['line'] ?? -1), $number);
+        if (!empty($await['inner'])) {
+            app(BillReader::class)->setEachHolds($bill, (int) ($await['line'] ?? -1), $number);
+        } else {
+            app(BillReader::class)->setPackSize($bill, (int) ($await['line'] ?? -1), $number);
+        }
         [$html, $buttons] = $this->card($bill->refresh(), $user);
         $this->client->sendMessage($link->bot, $link->chat_id, $html, $buttons);
 

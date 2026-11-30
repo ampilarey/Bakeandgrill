@@ -31,6 +31,7 @@ class BillFix
         . "<code>2 price 45</code> (the price of one)\n"
         . "<code>2 amount 90</code> (the line's total)\n"
         . "<code>2 pack 24</code> (how many in one pack)\n"
+        . "<code>2 each 10</code> (how many in one small pack inside the carton)\n"
         . "<code>2 ok</code> (the line is right as read)\n"
         . '<code>2 remove</code>';
 
@@ -143,12 +144,20 @@ class BillFix
                 // "own" or nothing: the quantity is in the item's own unit.
                 $line['unit'] = in_array($unit, ['own', '-', 'none'], true) ? '' : $unit;
                 $line['pack_size'] = 0.0;
+                $line['pack_ok'] = false;
                 break;
             case 'pack':
                 if ($number === null || $number <= 0) {
                     return 'Line ' . ($i + 1) . ': say how many are in one pack, like 24.';
                 }
                 $line['pack_size'] = round($number, 4);
+                $line['pack_ok'] = true;
+                break;
+            case 'each':
+                if ($number === null || $number <= 0) {
+                    return 'Line ' . ($i + 1) . ': say how many are in one inner pack, like 10.';
+                }
+                $line['each_holds'] = round($number, 4);
                 break;
             case 'brand':
                 $line['brand'] = mb_substr($value, 0, 120);

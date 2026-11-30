@@ -264,6 +264,10 @@ export type BillLine = {
   unit: string;
   /** How many of the item's own unit one of that pack holds, when the bill said; else 0. */
   pack_size?: number;
+  /** What the bill says the pack is made of: "(24X340 GM)" is 24 inner packs of 340 g in one of the unit bought. */
+  inner_per_unit?: number;
+  each_size?: number;
+  each_unit?: string;
   /** What one cost, as paid: GST inside. */
   unit_price: number;
   amount: number;
@@ -277,7 +281,7 @@ export type BillLine = {
   check?: {
     own: string;
     per: number | null;
-    how: 'own' | 'pack' | 'converted' | 'typed' | 'unknown';
+    how: 'own' | 'pack' | 'converted' | 'typed' | 'sized' | 'unknown';
     quantity: number | null;
     unit_cost: number | null;
     last_cost: number | null;

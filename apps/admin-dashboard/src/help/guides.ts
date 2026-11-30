@@ -1097,6 +1097,8 @@ export const GUIDES: Guide[] = [
       'A product that is not in your inventory yet: the bot asks what you count it in (g, kg, ml, l, piece, packet). Tap one. It is added when you approve, and the button reads Add and approve.',
       'If the new product is really one you already have under another name, tap Fix something and send 2 item and its name.',
       'Weights and volumes are turned into the item\'s own unit by themselves: kg into g, litres into ml. Nothing to set up.',
+      'A line such as (24X340 GM) is read as a carton of 24 packs of 340 g. For an item you count in pieces the bot asks only how many are in one 340 g pack. Send 10 and it works out 240 for the carton. Both sizes are remembered, so the next bill asks nothing.',
+      'For an item counted by weight nothing is asked: 24 packs of 340 g go in as 8160 g.',
       'A price about 5 times higher or lower than the last time you bought that item is marked, and Approve waits. Fix the quantity or unit, or tap The prices are right.',
       'A unit you fix is remembered: the next bill with that wording is read the same way.',
       'Want to look every order over before the stock moves? Purchasing → Settings → 7 · Reading bills → Approve on the staff bot makes → A draft. Approve then saves a draft you receive under Purchasing → Orders.',

@@ -450,4 +450,59 @@ class TelegramBillsTest extends TestCase
         $this->assertStringContainsString('saved as a draft', $this->lastEdit()['text']);
         $this->assertSame('done', $bill->fresh()->status);
     }
+
+    /** Owner, 2026-11-30: "(24X340 GM)… it didn't say how many sausages is one pack. Its 10. Its unit is pcs." */
+    public function test_a_carton_the_bill_spells_out_asks_only_what_one_inner_pack_holds(): void
+    {
+        $sausage = InventoryItem::create(['name' => 'Chicken Sausage', 'unit' => 'piece', 'is_active' => true]);
+        $line = ['name' => 'CHICKEN SAUSAGES FRANGOSUL (24X340 GM)', 'item_id' => $sausage->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 1, 'unit' => 'ctn', 'pack_size' => 24,
+            'inner_per_unit' => 24, 'each_size' => 340, 'each_unit' => 'GM', 'unit_price' => 480, 'amount' => 480, 'gst' => true, 'unsure' => false];
+        $this->reader($this->answer([$line], ['total' => 480]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('On the bill: 1 ctn = 24 packs of 340 g', $card);
+        // The reader's "24" is packs, not sausages: it is not taken as the carton's size.
+        $this->assertStringContainsString('how many piece are in one <b>340 g pack</b> of Chicken Sausage?', $card);
+        $this->press('pba:' . $bill->id);
+        $this->assertSame(0, Purchase::count());
+
+        $this->press('pbs:' . $bill->id . '.0');
+        $this->assertStringContainsString('How many piece are in one 340 g pack?', $this->lastText('5550001'));
+        $this->telegramText($this->theBot, '5550001', '10')->assertOk();
+        $this->assertStringContainsString('Pack: 1 ctn = 240 piece, so 240 piece at MVR 2.00 each', $this->lastText('5550001'));
+        $this->press('pba:' . $bill->id);
+
+        $this->assertEquals(240, $sausage->fresh()->current_stock);
+        $this->assertEquals(240, $sausage->purchaseUnits()->where('name', 'Ctn')->value('base_units'));
+        $this->assertEquals(10, $sausage->purchaseUnits()->where('name', '340 g pack')->value('base_units'));
+
+        // A box of 12 of the same packs later: nothing is asked.
+        $this->reader($this->answer([array_merge($line, ['unit' => 'box', 'pack_size' => 0, 'inner_per_unit' => 12, 'unit_price' => 240, 'amount' => 240])], ['total' => 240, 'bill_no' => 'INV-90']));
+        $this->photo();
+        $this->assertStringContainsString('Pack: 1 box = 120 piece', $this->lastText('5550001'));
+    }
+
+    public function test_a_new_item_counted_by_weight_takes_its_size_from_the_bill(): void
+    {
+        $this->reader($this->answer([
+            ['name' => 'SYNTHETIC VINEGAR YAKIN (6X3 KG)', 'item_id' => 0, 'new_name' => 'Synthetic Vinegar', 'new_unit' => 'bottle', 'quantity' => 1, 'unit' => '', 'pack_size' => 0,
+                'inner_per_unit' => 1, 'each_size' => 3, 'each_unit' => 'kg', 'unit_price' => 95, 'amount' => 95, 'gst' => true, 'unsure' => false],
+        ], ['total' => 95]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+        $this->assertStringContainsString('On the bill: each is 3 kg', $this->lastText('5550001'));
+
+        // Counted in grams: the one bottle stays one bottle, of 3000 g.
+        $this->press('pbu:' . $bill->id . '.0.g');
+        $card = $this->lastEdit();
+        $this->assertStringContainsString('1 bottle of Synthetic Vinegar = 3000 g', $card['text']);
+        $this->press('pba:' . $bill->id);
+
+        $item = InventoryItem::where('name', 'Synthetic Vinegar')->firstOrFail();
+        $this->assertSame('g', $item->unit);
+        $this->assertEquals(3000, $item->fresh()->current_stock);
+        $this->assertEquals(95, (float) Purchase::firstOrFail()->total);
+    }
 }

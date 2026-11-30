@@ -219,7 +219,7 @@ class BillReader
             }
             if ($line['unit'] !== '' && $line['unit'] !== $own && $this->converts($line['unit'], $own) === null
                 && (empty($line['item']) || $this->packFor($line) === null)) {
-                $out[($line['pack_size'] ?? 0) > 0 ? 'new_packs' : 'ask_packs'][] = $i;
+                $out[$this->unitsIn($line) !== null ? 'new_packs' : 'ask_packs'][] = $i;
             }
             if (empty($data['prices_ok']) && ($line['check']['price_off'] ?? null) !== null) {
                 $out['price_off'][] = $i;
@@ -251,6 +251,12 @@ class BillReader
         $data = $bill->data;
         $unit = mb_substr(mb_strtolower(trim($unit)), 0, 40);
         if (isset($data['lines'][$line]) && $unit !== '') {
+            // The quantity was read in the unit the bill suggested: "1 bottle" stays one bottle when
+            // the item is to be counted in g, and what a bottle holds is worked out or asked.
+            $was = mb_strtolower(trim((string) ($data['lines'][$line]['new_unit'] ?? '')));
+            if (($data['lines'][$line]['unit'] ?? '') === '' && $was !== '' && $was !== $unit) {
+                $data['lines'][$line]['unit'] = $was;
+            }
             $data['lines'][$line]['new_unit'] = $unit;
             $data['lines'][$line]['unit_ok'] = true;
             $bill->forceFill(['data' => $data])->save();
@@ -284,8 +290,65 @@ class BillReader
         $data = $bill->data;
         if (isset($data['lines'][$line]) && $size > 0) {
             $data['lines'][$line]['pack_size'] = round($size, 4);
+            // A person's own figure: it wins over anything worked out from the bill.
+            $data['lines'][$line]['pack_ok'] = true;
             $bill->forceFill(['data' => $data])->save();
         }
+    }
+
+    /** How many of the item's own unit one inner pack holds (10 sausages in a 340 g pack), as the person said. */
+    public function setEachHolds(PurchaseBill $bill, int $line, float $count): void
+    {
+        $data = $bill->data;
+        if (isset($data['lines'][$line]) && $count > 0) {
+            $data['lines'][$line]['each_holds'] = round($count, 4);
+            $bill->forceFill(['data' => $data])->save();
+        }
+    }
+
+    /**
+     * The bill says what the pack is made of, in a unit the item is not counted in: a carton of
+     * 24 packs of 340 g for an item counted in pieces. What one inner pack holds is the one thing to ask.
+     */
+    public function asksInner(array $line): bool
+    {
+        $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? $line['new_unit'] ?? '')));
+
+        return ($line['inner_per_unit'] ?? 0) > 0 && ($line['each_size'] ?? 0) > 0
+            && MetricUnits::factor((string) ($line['each_unit'] ?? ''), $own) === null;
+    }
+
+    /** "340 g pack": the inner pack as the card and the item's pack list name it. */
+    public function innerName(array $line): string
+    {
+        return rtrim(rtrim(number_format((float) ($line['each_size'] ?? 0), 3, '.', ''), '0'), '.') . ' ' . ($line['each_unit'] ?? '') . ' pack';
+    }
+
+    /**
+     * How many of $own one of the line's unit holds, from what the bill says the pack is made of:
+     * by weight or volume straight away (24 × 340 g), by count once someone has said what one
+     * inner pack holds, now or on an earlier bill. Null when the bill gives no make-up or that is not known.
+     */
+    private function sized(array $line, string $own): ?float
+    {
+        $n = (float) ($line['inner_per_unit'] ?? 0);
+        $size = (float) ($line['each_size'] ?? 0);
+        if ($n <= 0 || $size <= 0 || $own === '') {
+            return null;
+        }
+        $factor = MetricUnits::factor((string) ($line['each_unit'] ?? ''), $own);
+        if ($factor !== null) {
+            return $n * $size * $factor;
+        }
+        $holds = (float) ($line['each_holds'] ?? 0);
+        if ($holds <= 0 && !empty($line['item'])) {
+            // Said on an earlier bill and kept as the item's inner pack.
+            $name = mb_strtolower($this->innerName($line));
+            $holds = (float) (\App\Models\InventoryPurchaseUnit::query()->where('inventory_item_id', $line['item']['id'])->get(['name', 'base_units'])
+                ->first(fn ($p) => mb_strtolower(trim((string) $p->name)) === $name)?->base_units ?? 0);
+        }
+
+        return $holds > 0 ? $n * $holds : null;
     }
 
     /**
@@ -310,24 +373,29 @@ class BillReader
                     ?? InventoryItem::create(['name' => $name, 'unit' => trim((string) $line['new_unit']), 'current_stock' => 0, 'is_active' => true]);
                 $data['lines'][$i]['item_id'] = $item->id;
             }
+            $bill->forceFill(['data' => $data])->save();
+            // Sizes are worked out against the items as they now are, the new ones included.
+            $lines = $this->present($bill)['data']['lines'];
             foreach ($review['new_packs'] as $i) {
-                $line = $data['lines'][$i] ?? null;
+                $line = $lines[$i] ?? null;
                 $itemId = (int) ($line['item_id'] ?? 0);
-                if ($line === null || $itemId === 0 || ($line['pack_size'] ?? 0) <= 0) {
+                $size = $line === null || $itemId === 0 ? null : $this->unitsIn($line);
+                if ($size === null || $size <= 0) {
                     continue;
                 }
-                $has = \App\Models\InventoryPurchaseUnit::query()->where('inventory_item_id', $itemId)->get(['name'])
-                    ->contains(fn ($p) => mb_strtolower(trim((string) $p->name)) === $line['unit']);
-                if (!$has) {
-                    \App\Models\InventoryPurchaseUnit::create([
-                        'inventory_item_id' => $itemId,
-                        'brand_key' => '',
-                        'name' => mb_convert_case($line['unit'], MB_CASE_TITLE),
-                        'base_units' => $line['pack_size'],
-                    ]);
+                $packs = [mb_convert_case($line['unit'], MB_CASE_TITLE) => $size];
+                // What one inner pack holds, kept too: three loose packs next time need no question.
+                if ($this->asksInner($line) && ($line['inner_per_unit'] ?? 0) > 1 && ($line['each_holds'] ?? 0) > 0) {
+                    $packs[$this->innerName($line)] = (float) $line['each_holds'];
+                }
+                $have = \App\Models\InventoryPurchaseUnit::query()->where('inventory_item_id', $itemId)->get(['name'])
+                    ->map(fn ($p) => mb_strtolower(trim((string) $p->name)))->all();
+                foreach ($packs as $name => $holds) {
+                    if (!in_array(mb_strtolower($name), $have, true)) {
+                        \App\Models\InventoryPurchaseUnit::create(['inventory_item_id' => $itemId, 'brand_key' => '', 'name' => $name, 'base_units' => round($holds, 6)]);
+                    }
                 }
             }
-            $bill->forceFill(['data' => $data])->save();
         });
     }
 
@@ -405,7 +473,16 @@ class BillReader
             return [$factor, $factor == 1.0 ? 'own' : 'converted'];
         }
 
-        return ($line['pack_size'] ?? 0) > 0 ? [(float) $line['pack_size'], 'typed'] : [null, 'unknown'];
+        if (!empty($line['pack_ok']) && ($line['pack_size'] ?? 0) > 0) {
+            return [(float) $line['pack_size'], 'typed'];
+        }
+        $sized = $this->sized($line, $own);
+        if ($sized !== null) {
+            return [$sized, 'sized'];
+        }
+
+        // The reader's own pack size counts only when the bill did not spell the pack out in another unit.
+        return ($line['pack_size'] ?? 0) > 0 && !$this->asksInner($line) ? [(float) $line['pack_size'], 'typed'] : [null, 'unknown'];
     }
 
     /**
@@ -653,6 +730,10 @@ class BillReader
                 'quantity' => $qty,
                 'unit' => $unit,
                 'pack_size' => $num($line['pack_size'] ?? 0),
+                // What a pack is made of, as the bill prints it: "(24X340 GM)" is 24 inner packs of 340 g.
+                'inner_per_unit' => $num($line['inner_per_unit'] ?? 0),
+                'each_size' => $num($line['each_size'] ?? 0),
+                'each_unit' => MetricUnits::canon($text($line['each_unit'] ?? '', 20)) ?? mb_strtolower($text($line['each_unit'] ?? '', 20)),
                 'unit_price' => $price,
                 'amount' => round($amount, 2),
                 'gst' => (bool) ($line['gst'] ?? false),
