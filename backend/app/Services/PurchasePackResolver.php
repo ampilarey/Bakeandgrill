@@ -100,7 +100,8 @@ final class PurchasePackResolver
         if ($own === '' || strtolower($unit) === $own) {
             return null;
         }
-        $factor = app(UnitConversionService::class)->factor($unit, $own);
+        // A weight or a volume needs no row on file: a kilo is a thousand grams.
+        $factor = app(UnitConversionService::class)->factor($unit, $own) ?? \App\Support\MetricUnits::factor($unit, $own);
         if ($factor === null || $factor <= 0) {
             throw ValidationException::withMessages([
                 'items' => ["No conversion from {$unit} to {$item->unit} is on file. Add it under Inventory → Unit Conversions, or say what one {$unit} of {$item->name} holds."],

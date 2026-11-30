@@ -95,6 +95,14 @@ class TelegramBillsTest extends TestCase
         DeferAfterResponse::flushTestingCallbacks();
     }
 
+    /** The card as last redrawn in place. */
+    private function lastEdit(): array
+    {
+        $edits = array_values(array_filter($this->telegramCalls, fn (array $c) => $c['method'] === 'editMessageText'));
+
+        return end($edits)['params'];
+    }
+
     private function press(string $data, string $chat = '5550001'): void
     {
         $this->telegramButton($this->theBot, $chat, $data)->assertOk();
@@ -175,7 +183,7 @@ class TelegramBillsTest extends TestCase
 
         $card = $this->sent('5550001');
         $card = end($card);
-        $this->assertStringContainsString('needs checking in Admin', $card['text']);
+        $this->assertStringContainsString('Before this can be approved', $card['text']);
         $this->assertStringContainsString('1 line was hard to read.', $card['text']);
         $this->assertStringContainsString('The lines do not add up to the bill', $card['text']);
         $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
@@ -193,8 +201,16 @@ class TelegramBillsTest extends TestCase
         $this->photo();
         $bill = PurchaseBill::firstOrFail();
 
+        // A new item is asked for its own unit first (owner, 2026-11-30), with the bill's guess said.
         $card = $this->sent('5550001');
         $card = end($card);
+        $this->assertStringContainsString('What will you count it in on the shelf?', $card['text']);
+        $this->assertStringContainsString('The bill suggests piece.', $card['text']);
+        $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
+        $this->press('pba:' . $bill->id);
+        $this->assertSame(0, Purchase::count());
+        $this->press('pbu:' . $bill->id . '.0.piece');
+        $card = $this->lastEdit();
         $this->assertStringContainsString('Approving also sets up', $card['text']);
         $this->assertStringContainsString('New item in your inventory: <b>Microwave container 525ml</b>, counted in piece', $card['text']);
         $this->assertStringContainsString('1 bundle of Microwave container 525ml = 50 piece', $card['text']);
@@ -260,7 +276,7 @@ class TelegramBillsTest extends TestCase
         $this->photo('5550009');
 
         $card = $this->lastText('5550009');
-        $this->assertStringContainsString('needs checking in Admin', $card);
+        $this->assertStringContainsString('Before this can be approved', $card);
         $this->assertStringContainsString('1 line is not in your inventory.', $card);
         $this->press('pba:' . PurchaseBill::firstOrFail()->id, '5550009');
         $this->assertSame(0, Purchase::count());
@@ -302,5 +318,136 @@ class TelegramBillsTest extends TestCase
         $this->photo();
         $this->assertSame(0, PurchaseBill::count());
         $this->assertStringContainsString('System → Integrations → API keys', $this->lastText('5550001'));
+    }
+
+    /** Owner, 2026-11-30: "many items are listed in kg but in the system I use gram". */
+    public function test_a_bill_in_kilos_goes_onto_an_item_counted_in_grams_with_no_pack_and_no_question(): void
+    {
+        $sugar = InventoryItem::create(['name' => 'Sugar', 'unit' => 'g', 'is_active' => true]);
+        $this->reader($this->answer([
+            ['name' => 'SUGAR WHITE', 'item_id' => $sugar->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 2, 'unit' => 'Kgs', 'pack_size' => 0, 'unit_price' => 90, 'amount' => 180, 'gst' => false, 'unsure' => false],
+        ], ['total' => 180]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('2 kg × MVR 90.00', $card);
+        $this->assertStringContainsString('Goes in as <b>2000 g</b> at MVR 0.09 a g', $card);
+        $this->assertStringNotContainsString('how many g are in one', $card);
+
+        $this->press('pba:' . $bill->id);
+
+        $this->assertEquals(2000, $sugar->fresh()->current_stock);
+        $this->assertSame(0, $sugar->purchaseUnits()->count());
+        $line = Purchase::firstOrFail()->items()->firstOrFail();
+        $this->assertEquals(2000, $line->quantity);
+        $this->assertEquals(0.09, (float) $line->unit_cost);
+        $this->assertEquals(180, (float) $line->total_cost);
+    }
+
+    public function test_a_price_far_from_last_time_stops_approve_until_it_is_fixed_and_the_unit_is_remembered(): void
+    {
+        $sugar = InventoryItem::create(['name' => 'Sugar', 'unit' => 'g', 'is_active' => true]);
+        $before = Purchase::create(['purchase_number' => 'PO-OLD', 'status' => 'received', 'purchase_date' => now()->subWeek()->toDateString(), 'subtotal' => 90, 'tax_amount' => 0, 'total' => 90]);
+        $before->items()->create(['inventory_item_id' => $sugar->id, 'quantity' => 1000, 'unit_cost' => 0.09, 'total_cost' => 90]);
+        // The bill prints no unit: read as 2 g at MVR 90 each.
+        $line = ['name' => 'SUGAR WHITE', 'item_id' => $sugar->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 2, 'unit' => '', 'pack_size' => 0, 'unit_price' => 90, 'amount' => 180, 'gst' => false, 'unsure' => false];
+        $this->reader($this->answer([$line], ['total' => 180]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->sent('5550001');
+        $card = end($card);
+        $this->assertStringContainsString('⚠ Last time it cost MVR 0.09 a g: this is about 1000 times more', $card['text']);
+        $this->assertStringContainsString('Check the prices marked ⚠ first', $card['text']);
+        $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
+        $this->press('pba:' . $bill->id);
+        $this->assertSame(1, Purchase::count());
+
+        $this->press('pbf:' . $bill->id);
+        $this->assertStringContainsString('2 unit kg', $this->lastText('5550001'));
+        $this->telegramText($this->theBot, '5550001', '1 unit kg')->assertOk();
+        $card = $this->sent('5550001');
+        $card = end($card);
+        $this->assertStringContainsString('Goes in as <b>2000 g</b>', $card['text']);
+        $this->assertStringNotContainsString('⚠ Last time', $card['text']);
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(2000, $sugar->fresh()->current_stock);
+
+        // The same wording with no unit on the next bill is by the kilo again.
+        $this->reader($this->answer([$line], ['total' => 180, 'bill_no' => 'INV-78']));
+        $this->photo();
+        $this->assertSame('kg', PurchaseBill::query()->latest('id')->firstOrFail()->data['lines'][0]['unit']);
+    }
+
+    public function test_prices_that_are_right_are_said_so_and_then_approved(): void
+    {
+        $before = Purchase::create(['purchase_number' => 'PO-OLD', 'status' => 'received', 'purchase_date' => now()->subWeek()->toDateString(), 'subtotal' => 10, 'tax_amount' => 0, 'total' => 10]);
+        $before->items()->create(['inventory_item_id' => $this->flour->id, 'quantity' => 5, 'unit_cost' => 2, 'total_cost' => 10]);
+        $this->reader($this->answer());
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+        $this->assertStringContainsString('11 times more', $this->lastText('5550001'));
+
+        $this->press('pbk:' . $bill->id);
+        $this->assertStringContainsString('pba:' . $bill->id, json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pba:' . $bill->id);
+        $this->assertSame(2, Purchase::count());
+    }
+
+    public function test_fix_changes_the_shop_the_item_and_the_figures_and_says_what_it_did_not_understand(): void
+    {
+        $rice = InventoryItem::create(['name' => 'Basmati rice', 'unit' => 'kg', 'is_active' => true]);
+        InventoryItem::create(['name' => 'Red rice', 'unit' => 'kg', 'is_active' => true]);
+        $this->reader($this->answer([
+            ['name' => 'WHEAT FLOUR 1KG', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 5, 'unit' => '', 'pack_size' => 0, 'unit_price' => 22, 'amount' => 110, 'gst' => false, 'unsure' => true],
+            ['name' => 'B/RICE', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 1, 'unit' => '', 'pack_size' => 0, 'unit_price' => 40, 'amount' => 40, 'gst' => false, 'unsure' => false],
+            ['name' => 'CARRIER BAG', 'item_id' => 0, 'new_name' => 'Carrier bag', 'new_unit' => 'piece', 'quantity' => 1, 'unit' => '', 'pack_size' => 0, 'unit_price' => 2, 'amount' => 2, 'gst' => false, 'unsure' => false],
+        ], ['total' => 152]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+        // Hard to read: Fix is offered where it used to say only "open Admin".
+        $card = $this->sent('5550001');
+        $this->assertStringContainsString('pbf:' . $bill->id, json_encode(end($card)['reply_markup']));
+
+        $this->press('pbf:' . $bill->id);
+        $this->telegramText($this->theBot, '5550001', "shop STO Trading\n1 ok\n2 item rice\n2 qty 2\n3 remove\n9 qty 4\nhello there")->assertOk();
+
+        $texts = array_column($this->sent('5550001'), 'text');
+        $said = html_entity_decode($texts[count($texts) - 2]);
+        $this->assertStringContainsString('several items fit "rice": Basmati rice, Red rice', $said);
+        $this->assertStringContainsString('There is no line 9.', $said);
+        $this->assertStringContainsString('Not understood: "hello there"', $said);
+        $data = $bill->fresh()->data;
+        $this->assertSame('STO Trading', $data['shop']);
+        $this->assertFalse($data['lines'][0]['unsure']);
+        $this->assertCount(2, $data['lines']);
+        $this->assertEquals(80, $data['lines'][1]['amount']);
+        $this->assertEquals(190, $data['lines_total']);
+
+        $this->press('pbf:' . $bill->id);
+        $this->telegramText($this->theBot, '5550001', "2 item basmati rice\ntotal 190")->assertOk();
+        $this->assertSame($rice->id, $bill->fresh()->data['lines'][1]['item_id']);
+        $this->press('pba:' . $bill->id);
+        $purchase = Purchase::firstOrFail();
+        $this->assertEquals(190, (float) $purchase->total);
+        $this->assertEquals(2, $rice->fresh()->current_stock);
+    }
+
+    public function test_approve_saves_a_draft_when_the_owner_set_it_so(): void
+    {
+        app(\App\Domains\Inventory\Bills\BillReaderSettings::class)->setApproveAs('draft');
+        $this->reader($this->answer());
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+        $this->assertStringContainsString('saves the purchase order as a draft', $this->lastText('5550001'));
+
+        $this->press('pba:' . $bill->id);
+
+        $purchase = Purchase::firstOrFail();
+        $this->assertSame('draft', $purchase->status);
+        $this->assertEquals(0, (float) $this->flour->fresh()->current_stock);
+        $this->assertStringContainsString('saved as a draft', $this->lastEdit()['text']);
+        $this->assertSame('done', $bill->fresh()->status);
     }
 }

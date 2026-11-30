@@ -1363,6 +1363,31 @@ product, and the brand goes on the purchase line (the form's Brand box, `items.*
 keeps brands apart. A line is in the item's own unit unless the bill sells it by a pack; a new item is counted in the
 smallest unit (`new_unit`) with the pack on top. `BillNamesTest`.
 
+**A bill is checked before it is approved** (owner, 2026-11-30: "now I have just to approve so it directly goes to
+list. But I need to check whether items, unit, shop name and everything are correctly recorded… many items are listed in
+kg but in the system I use gram"). **An item's own unit is its default, and a bill is turned into it**: the reader gives
+the bill's unit as printed and never converts (`BillVision::INSTRUCTIONS`), `tidy()` spells it one way
+(`App\Support\MetricUnits::canon`: "Kgs." is kg), and a weight or a volume converts with nothing on file
+(`MetricUnits::factor`, the fallback behind Inventory → Unit Conversions in `PurchasePackResolver` and
+`UnitConversionService::conversionsTo`), so kg on an item counted in g is neither a made-up pack nor a question
+(`BillReader::converts()`, `how()`; `purchasePayload()` sends the line's `unit` and the one manual path converts it,
+the total kept as paid). `present()` gives each line `check`: what it puts on the shelf in the own unit, the cost of
+one, the item's last purchase cost (`lastCost()`) and `price_off` when the two are `BillReader::PRICE_OFF` (5) times
+apart, which is most often a unit read wrong; the card says "Goes in as 2000 g at MVR 0.09 a g" and the Admin form the
+same under On the bill (`billCheckText()`). `review()` gained `price_off` (Approve waits until the line is fixed or
+The prices are right, `pbk`, `data.prices_ok`, forgotten by any later fix) and `ask_units`: **a new item is asked for
+its unit** (`pbu`, buttons from `BillReader::NEW_UNITS` with the bill's guess said; `unit_ok` on the line), never given
+one silently. **Fix something** (`pbf`, await `bill_fix`, `App\Domains\Inventory\Bills\BillFix`): one fix a row typed
+in the chat (`shop …`, `date …`, `bill …`, `total …`, `2 item sugar`, `2 new Brown sugar`, `2 qty 5`, `2 unit kg`,
+`2 price 45`, `2 amount 90`, `2 pack 24`, `2 brand Lily`, `2 ok`, `2 remove`), the card sent again; it is on every
+card, so a hard-to-read line or a wrong total no longer needs Admin. A fixed unit is remembered with its wording
+(`bill_names.unit`, `BillNames::unitFor()`, learned in `createManual()` from the line's `unit` or its pack's name) and
+fills in when a later bill prints none. **What Approve makes is the owner's pick**: Purchasing → Settings → 7 · Reading
+bills → Approve on the staff bot makes (`bill_approve_as`, `BillReaderSettings::approveAs()`): a received order
+(the start) or a draft to receive under Purchasing → Orders. A new thing to check on a bill is a list in `review()`
+that `ready()` holds empty; a new fix is a case in `BillFix::one()` and a line in `HELP`; never a second converter
+beside `MetricUnits`. `TelegramBillsTest`, `BillReaderSettingsTest`, `ReadBills.test.tsx`, `BillReaderCard.test.tsx`.
+
 ## What reads documents is its own pick
 
 Owner, 2026-11-27 ("I want to add Claude, Gemini, Tesseract switch option where OCR tool is used only. Because Claude and

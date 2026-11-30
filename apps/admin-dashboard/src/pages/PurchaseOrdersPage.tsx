@@ -196,7 +196,7 @@ type ManualPoLine = {
    * beside the boxes so the person checking can hold the two together, and
    * so a line with no item yet still says what it is.
    */
-  bill?: Pick<BillLine, 'name' | 'quantity' | 'unit' | 'unit_price' | 'amount' | 'unsure'>;
+  bill?: Pick<BillLine, 'name' | 'quantity' | 'unit' | 'unit_price' | 'amount' | 'unsure' | 'check'>;
 };
 
 /** "2 carton × MVR 180.00 = MVR 360.00", as read off the bill. */
@@ -222,8 +222,27 @@ export function linesFromBill(lines: BillLine[], canAddItems: boolean): ManualPo
     // The bill's price and unit are this purchase's: the last purchase's must not replace them.
     costTyped: true,
     unitTyped: true,
-    bill: { name: b.name, quantity: b.quantity, unit: b.unit, unit_price: b.unit_price, amount: b.amount, unsure: b.unsure },
+    bill: { name: b.name, quantity: b.quantity, unit: b.unit, unit_price: b.unit_price, amount: b.amount, unsure: b.unsure, check: b.check },
   }));
+}
+
+/** The price of one gram is cents and less: shown with the decimals it needs. */
+const smallMvr = (v: number): string => (v >= 1 || v === 0 ? mvr(v) : `MVR ${parseFloat(v.toFixed(4))}`);
+
+/**
+ * What a bill's line was read as in the item's own unit, and a warning when its price is far from the item's
+ * last purchase, which is most often a unit read wrong (2 kg taken as 2 g).
+ */
+export function billCheckText(b: NonNullable<ManualPoLine['bill']>): { goesIn: string | null; price: string | null } {
+  const c = b.check;
+  if (!c) return { goesIn: null, price: null };
+  const goesIn = c.how !== 'own' && c.how !== 'unknown' && c.quantity != null && c.unit_cost != null
+    ? `Goes in as ${tidyNumber(c.quantity)} ${c.own} at ${smallMvr(c.unit_cost)} a ${c.own}.`
+    : null;
+  const price = c.price_off && c.last_cost != null && c.times != null
+    ? `Last time it cost ${smallMvr(c.last_cost)} a ${c.own}: the bill's price is about ${tidyNumber(c.times)} times ${c.price_off === 'high' ? 'more' : 'less'}. Check the quantity and the unit.`
+    : null;
+  return { goesIn, price };
 }
 
 const blankManualLine = (): ManualPoLine => ({
@@ -664,7 +683,7 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
       lines: lines.length > 0 ? lines : f.lines,
     }));
     // Open on the first line that needs a decision; else all folded, to read down.
-    const first = lines.findIndex((l) => !l.selection || l.bill?.unsure);
+    const first = lines.findIndex((l) => !l.selection || l.bill?.unsure || l.bill?.check?.price_off);
     setOpenLine(first >= 0 ? first : null);
     lines.forEach((l, idx) => { if (l.selection) void loadPacksFor(idx, l.selection.item.id); });
   };
@@ -1992,6 +2011,10 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
                 {line.bill && (
                   <p style={{ fontSize: 12, color: line.bill.unsure ? 'var(--color-warning-strong)' : 'var(--color-text-secondary)', margin: '0 0 6px', lineHeight: 1.45 }} data-testid={`manual-po-bill-line-${idx}`}>
                     On the bill: {line.bill.name} · {billLineText(line.bill)}{line.bill.unsure ? '. This one was hard to read: check it.' : ''}
+                    {billCheckText(line.bill).goesIn && <><br /><span data-testid={`manual-po-bill-goes-in-${idx}`}>{billCheckText(line.bill).goesIn}</span></>}
+                    {billCheckText(line.bill).price && (
+                      <><br /><strong style={{ color: 'var(--color-warning-strong)' }} data-testid={`manual-po-bill-price-${idx}`}>{billCheckText(line.bill).price}</strong></>
+                    )}
                   </p>
                 )}
                 <ItemSearch
@@ -2324,7 +2347,7 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
                   </div>
                   <div style={{ fontSize: 12, color: manualLineTotal(line) === null ? 'var(--color-warning-strong)' : 'var(--color-text-secondary)', marginTop: 2 }}>
                     {line.bill && !line.selection ? `On the bill: ${billLineText(line.bill)}. Tap to pick or add the item.` : lineSummaryText(line)}
-                    {line.bill?.unsure && line.selection ? ' · check this line' : ''}
+                    {(line.bill?.unsure || line.bill?.check?.price_off) && line.selection ? ' · check this line' : ''}
                   </div>
                 </button>
                 {manualPoForm.lines.length > 1 && (

@@ -156,6 +156,20 @@ class BillReaderSettings
     }
 
     /**
+     * What Approve on a read bill makes (owner, 2026-11-30): `received`, the order with its stock in at once,
+     * or `draft`, an order under Purchasing → Orders to look over and receive by hand.
+     */
+    public function approveAs(): string
+    {
+        return SiteSetting::get('bill_approve_as', 'received') === 'draft' ? 'draft' : 'received';
+    }
+
+    public function setApproveAs(string $as): void
+    {
+        SiteSetting::set('bill_approve_as', $as === 'draft' ? 'draft' : 'received');
+    }
+
+    /**
      * For the settings screen. Never the key itself.
      *
      * @return array<string, mixed>
@@ -184,6 +198,7 @@ class BillReaderSettings
             'ocr_choices' => self::OCR,
             'providers' => $rows,
             'our_names' => implode(', ', $this->ourNames()),
+            'approve_as' => $this->approveAs(),
         ];
     }
 }

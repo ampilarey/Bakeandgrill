@@ -104,6 +104,12 @@ final class UnitConversionService
                 $out[] = ['unit' => $u, 'base_units' => round($f, 6)];
             }
         }
+        // A kilo is a thousand grams with or without a row on file.
+        foreach (\App\Support\MetricUnits::others($to) as $u => $f) {
+            if (!in_array($u, array_column($out, 'unit'), true)) {
+                $out[] = ['unit' => $u, 'base_units' => round($f, 6)];
+            }
+        }
         usort($out, fn ($a, $b) => strcmp($a['unit'], $b['unit']));
 
         return $out;

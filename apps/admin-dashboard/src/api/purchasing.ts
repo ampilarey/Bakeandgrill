@@ -270,6 +270,20 @@ export type BillLine = {
   gst: boolean;
   /** Hard to read, or the sum does not come to the amount: look at this one. */
   unsure: boolean;
+  /**
+   * What the line puts on the shelf in the item's own unit, and how its price stands beside the item's last
+   * purchase (owner, 2026-11-30: "many items are listed in kg but in the system I use gram").
+   */
+  check?: {
+    own: string;
+    per: number | null;
+    how: 'own' | 'pack' | 'converted' | 'typed' | 'unknown';
+    quantity: number | null;
+    unit_cost: number | null;
+    last_cost: number | null;
+    price_off: 'high' | 'low' | null;
+    times: number | null;
+  };
 };
 
 export type BillData = {
@@ -355,6 +369,8 @@ export type BillReaderSettings = {
   providers: BillReaderProvider[];
   /** The names a bill may be made out to, comma separated: the business and its parent company. */
   our_names: string;
+  /** What Approve on a read bill makes from the staff bot: the order received, or a draft to look over. */
+  approve_as?: 'received' | 'draft';
 };
 
 export async function getBillReader(): Promise<BillReaderSettings> {
@@ -364,6 +380,7 @@ export async function getBillReader(): Promise<BillReaderSettings> {
 /** A key that is sent replaces the stored one; "" removes it; left out, it is kept. */
 export async function saveBillReader(data: {
   provider?: string; ocr_provider?: string; keys?: Record<string, string>; models?: Record<string, string>; our_names?: string;
+  approve_as?: 'received' | 'draft';
 }): Promise<BillReaderSettings> {
   return req('/purchasing/bill-reader', { method: 'PUT', body: JSON.stringify(data) });
 }

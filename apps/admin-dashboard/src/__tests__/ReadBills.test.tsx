@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { PurchaseOrdersPage, billLineText, linesFromBill } from '../pages/PurchaseOrdersPage';
+import { PurchaseOrdersPage, billCheckText, billLineText, linesFromBill } from '../pages/PurchaseOrdersPage';
 import { billSummary } from '../components/purchasebills/BillsToCheck';
 import type { PurchaseBill } from '../api/purchasing';
 
@@ -102,6 +102,17 @@ describe('Read bills', () => {
     expect(billLineText(lines[1].bill!)).toBe('1 carton × MVR 180.00 = MVR 180.00');
     // Someone who may not add inventory items gets no half-open form.
     expect(linesFromBill(ready.data!.lines, false)[1].newItem).toBeNull();
+  });
+
+  it('says what a line in kilos goes in as, and points out a price far from last time', () => {
+    const base = { name: 'SUGAR', quantity: 2, unit: 'kg', unit_price: 90, amount: 180, unsure: false };
+    expect(billCheckText({ ...base, check: { own: 'g', per: 1000, how: 'converted', quantity: 2000, unit_cost: 0.09, last_cost: 0.09, price_off: null, times: null } }))
+      .toEqual({ goesIn: 'Goes in as 2000 g at MVR 0.09 a g.', price: null });
+    // Read with no unit: 2 g at MVR 90 each.
+    const wrong = billCheckText({ ...base, unit: '', check: { own: 'g', per: 1, how: 'own', quantity: 2, unit_cost: 90, last_cost: 0.09, price_off: 'high', times: 1000 } });
+    expect(wrong.goesIn).toBeNull();
+    expect(wrong.price).toBe("Last time it cost MVR 0.09 a g: the bill's price is about 1000 times more. Check the quantity and the unit.");
+    expect(billCheckText(base)).toEqual({ goesIn: null, price: null });
   });
 
   it('sends each picked file and reads it, one after another', async () => {

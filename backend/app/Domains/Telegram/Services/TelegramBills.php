@@ -145,6 +145,7 @@ class TelegramBills
         $admin = rtrim((string) config('app.url'), '/') . '/admin/purchasing/orders?bills=1';
         $open = ['text' => 'Open in Admin', 'url' => $admin];
         $remove = ['text' => '🗑 Remove', 'callback_data' => 'pbr:' . $bill->id];
+        $fix = ['text' => '✏️ Fix something', 'callback_data' => 'pbf:' . $bill->id];
 
         if ($bill->status === PurchaseBill::FAILED) {
             return ["🧾 <b>This bill could not be read</b>\n" . TelegramText::e((string) $bill->error) . "\n\nSend a clearer photo, or type it in Admin.", [[$open, $remove]]];
@@ -155,6 +156,8 @@ class TelegramBills
         $data = $reader->present($bill)['data'];
         $money = fn (float $v): string => 'MVR ' . number_format($v, 2);
         $qty = fn (float $v): string => rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
+        // The price of one gram is cents and less: shown with the decimals it needs.
+        $small = fn (float $v): string => 'MVR ' . ($v >= 1 || $v == 0.0 ? number_format($v, 2) : rtrim(rtrim(number_format($v, 4, '.', ''), '0'), '.'));
         $e = fn (?string $v): string => TelegramText::e((string) $v);
         $date = $data['date'] ?? null;
         $lines = [
@@ -173,6 +176,7 @@ class TelegramBills
             $own = (string) ($line['item']['unit'] ?? $line['new_unit']);
             $unit = $line['unit'] !== '' ? $line['unit'] : $own;
             $in = $reader->unitsIn($line);
+            $check = $line['check'];
             $lines[] = '';
             $lines[] = '<b>' . ($i + 1) . '. ' . $e($known ? $line['item']['name'] : ($line['new_name'] !== '' ? $line['new_name'] : $line['name'])) . '</b>'
                 . ($known ? '' : ' · 🆕 not in inventory') . (!empty($line['unsure']) ? ' · ⚠ check this line' : '');
@@ -183,10 +187,17 @@ class TelegramBills
             }
             if ($in === null) {
                 $lines[] = '   Pack: how many ' . $e($own) . ' in one ' . $e($unit) . ' is not known yet';
+            } elseif ($check['how'] === 'converted') {
+                // A weight or a volume: said in the item's own unit, as it will be recorded.
+                $lines[] = '   Goes in as <b>' . $qty((float) $check['quantity']) . ' ' . $e($own) . '</b> at ' . $small((float) $check['unit_cost']) . ' a ' . $e($own);
             } elseif ($in != 1.0) {
                 $units = $line['quantity'] * $in;
                 $lines[] = '   Pack: 1 ' . $e($unit) . ' = ' . $qty($in) . ' ' . $e($own) . ', so ' . $qty($units) . ' ' . $e($own)
-                    . ' at ' . $money($units > 0 ? $line['amount'] / $units : 0) . ' each';
+                    . ' at ' . $small($units > 0 ? $line['amount'] / $units : 0) . ' each';
+            }
+            if ($check['price_off'] !== null) {
+                $lines[] = '   ⚠ Last time it cost ' . $small((float) $check['last_cost']) . ' a ' . $e($own) . ': this is about '
+                    . $qty((float) $check['times']) . ' times ' . ($check['price_off'] === 'high' ? 'more' : 'less') . '. Check the quantity and the unit.';
             }
             if (mb_strtolower($line['name']) !== mb_strtolower((string) ($line['item']['name'] ?? ''))) {
                 $lines[] = '   <i>On the bill: ' . $e(mb_strimwidth($line['name'], 0, 80, '…')) . '</i>';
@@ -216,18 +227,36 @@ class TelegramBills
         $review = $reader->review($bill, $user !== null && $this->commands->can($user, self::ADD_ITEMS));
         if ($review['blocking'] !== []) {
             $lines[] = '';
-            $lines[] = '<b>This one needs checking in Admin:</b>';
+            $lines[] = '<b>Before this can be approved:</b>';
             foreach ($review['blocking'] as $reason) {
                 $lines[] = '• ' . TelegramText::e($reason);
             }
+            $lines[] = 'Fix it here, or open it in Admin.';
 
-            return [implode("\n", $lines), [[$open, $remove]]];
+            return [implode("\n", $lines), [[$fix], [$open, $remove]]];
         }
 
         // What the bot settles itself, said before it is done.
         $unitOf = fn (array $line): string => (string) ($line['item']['unit'] ?? $line['new_unit']);
         $nameOf = fn (array $line): string => (string) ($line['item']['name'] ?? $line['new_name']);
         $adds = [];
+        // A new product's own unit is the person's to say, one at a time (owner, 2026-11-30).
+        if ($review['ask_units'] !== []) {
+            $i = $review['ask_units'][0];
+            $line = $data['lines'][$i];
+            $lines[] = '';
+            $lines[] = '<b>' . TelegramText::e($line['new_name']) . '</b> (line ' . ($i + 1) . ') is new. What will you count it in on the shelf? '
+                . 'Every later bill for it is turned into this unit.'
+                . ($line['new_unit'] !== '' ? ' The bill suggests ' . TelegramText::e($line['new_unit']) . '.' : '')
+                . ' If it is already in your inventory under another name, tap Fix something and send <code>' . ($i + 1) . ' item its name</code>.';
+            $units = BillReader::NEW_UNITS;
+            if ($line['new_unit'] !== '' && !in_array($line['new_unit'], $units, true) && strlen($line['new_unit']) <= 20) {
+                $units[] = $line['new_unit'];
+            }
+            $rows = array_chunk(array_map(fn (string $u) => ['text' => $u, 'callback_data' => 'pbu:' . $bill->id . '.' . $i . '.' . $u], $units), 4);
+
+            return [implode("\n", $lines), [...$rows, [$fix], [$open, $remove]]];
+        }
         foreach ($review['new_items'] as $i) {
             $line = $data['lines'][$i];
             $adds[] = '• New item in your inventory: <b>' . TelegramText::e($line['new_name']) . '</b>, counted in ' . TelegramText::e($line['new_unit']);
@@ -246,6 +275,20 @@ class TelegramBills
 
             return [implode("\n", $lines), [
                 [['text' => 'Say how many in one ' . $line['unit'], 'callback_data' => 'pbs:' . $bill->id . '.' . $i]],
+                [$fix],
+                [$open, $remove],
+            ]];
+        }
+
+        // A price far from the last purchase is most often a unit read wrong: a person looks first.
+        if ($review['price_off'] !== []) {
+            $lines[] = '';
+            $lines[] = '<b>Check the prices marked ⚠ first</b> (line ' . implode(', ', array_map(fn (int $i) => $i + 1, $review['price_off'])) . '). '
+                . 'If the quantity or the unit is wrong, fix it. If they are right, say so.';
+
+            return [implode("\n", $lines), [
+                [$fix],
+                [['text' => 'The prices are right', 'callback_data' => 'pbk:' . $bill->id]],
                 [$open, $remove],
             ]];
         }
@@ -256,19 +299,24 @@ class TelegramBills
             array_push($lines, ...$adds);
             $lines[] = '';
         }
-        $lines[] = '<b>Did you pay?</b> Check it against the bill, then choose. Approving makes the purchase order as received, so the stock goes in.';
+        $lines[] = '<b>Did you pay?</b> Check the shop, each item, its quantity and unit against the bill, then choose. '
+            . (($data['approve_as'] ?? 'received') === 'draft'
+                ? 'Approving saves the purchase order as a draft: the stock goes in when it is received in Admin.'
+                : 'Approving makes the purchase order as received, so the stock goes in.');
         $word = $adds !== [] ? '✅ Add and approve' : '✅ Approve';
 
         return [implode("\n", $lines), [
             [['text' => $word . ': paid in cash', 'callback_data' => 'pba:' . $bill->id]],
             [['text' => $word . ': not paid yet', 'callback_data' => 'pbn:' . $bill->id]],
+            [$fix],
             [$open, $remove],
         ]];
     }
 
     public function tap(TelegramLink $link, User $user, string $callbackId, int $messageId, string $action, string $arg): void
     {
-        [$billId, $lineNo] = array_map('intval', array_pad(explode('.', $arg, 2), 2, '0'));
+        $parts = array_pad(explode('.', $arg, 3), 3, '');
+        [$billId, $lineNo] = [(int) $parts[0], (int) $parts[1]];
         $bot = $link->bot;
         if (!$this->commands->can($user, self::PERMISSION)) {
             $this->client->answerCallback($bot, $callbackId, 'Your account cannot enter purchases.', true);
@@ -294,6 +342,32 @@ class TelegramBills
         $reader = app(BillReader::class);
         $mayAdd = $this->commands->can($user, self::ADD_ITEMS);
 
+        if ($action === 'pbf') {
+            if ($bill->status !== PurchaseBill::READY) {
+                $this->client->answerCallback($bot, $callbackId, 'This bill was not read: send a clearer photo.', true);
+
+                return;
+            }
+            $this->client->answerCallback($bot, $callbackId);
+            $this->commands->awaitReply($link, ['action' => 'bill_fix', 'bill' => $bill->id]);
+            $this->commands->send($link, \App\Domains\Inventory\Bills\BillFix::HELP);
+
+            return;
+        }
+
+        if ($action === 'pbu' || $action === 'pbk') {
+            if ($action === 'pbu') {
+                $reader->setNewUnit($bill, $lineNo, $parts[2]);
+            } else {
+                $reader->pricesChecked($bill);
+            }
+            $this->client->answerCallback($bot, $callbackId, $action === 'pbu' ? 'Counted in ' . $parts[2] . '.' : 'Noted.');
+            [$html, $buttons] = $this->card($bill->refresh(), $user);
+            $this->client->editMessage($bot, $link->chat_id, $messageId, $html, $buttons);
+
+            return;
+        }
+
         if ($action === 'pbs') {
             $line = $reader->present($bill)['data']['lines'][$lineNo] ?? null;
             if ($line === null) {
@@ -310,8 +384,13 @@ class TelegramBills
 
         // Asked again at the press: an item may have been switched off since the card was sent.
         $review = $reader->review($bill, $mayAdd);
-        if ($review['blocking'] !== [] || $review['ask_packs'] !== []) {
-            $this->client->answerCallback($bot, $callbackId, $review['blocking'] !== [] ? 'This one needs checking in Admin: ' . $review['blocking'][0] : 'Say how many are in one pack first.', true);
+        if ($review['blocking'] !== [] || $review['ask_packs'] !== [] || $review['ask_units'] !== [] || $review['price_off'] !== []) {
+            $this->client->answerCallback($bot, $callbackId, match (true) {
+                $review['blocking'] !== [] => 'Not yet: ' . $review['blocking'][0],
+                $review['ask_units'] !== [] => 'Say what the new item is counted in first.',
+                $review['ask_packs'] !== [] => 'Say how many are in one pack first.',
+                default => 'Check the prices marked on the card first.',
+            }, true);
 
             return;
         }
@@ -334,8 +413,11 @@ class TelegramBills
         }
 
         $this->client->answerCallback($bot, $callbackId, 'Purchase order made.');
+        $draft = $purchase->status !== 'received';
         $this->client->editMessage($bot, $link->chat_id, $messageId, sprintf(
-            "✅ <b>Purchase order %s made and received</b>\n%s · MVR %s · %s\nThe stock is in, and the bill is kept with the order as its receipt.",
+            $draft
+                ? "📝 <b>Purchase order %s saved as a draft</b>\n%s · MVR %s · %s\nNo stock has moved. Open Purchasing → Orders in Admin to look it over and receive it. The bill is kept with the order as its receipt."
+                : "✅ <b>Purchase order %s made and received</b>\n%s · MVR %s · %s\nThe stock is in, and the bill is kept with the order as its receipt.",
             TelegramText::e((string) $purchase->purchase_number),
             TelegramText::e((string) ($purchase->supplier?->name ?? $purchase->supplier_name_text ?? '')),
             number_format((float) $purchase->total, 2),
@@ -351,12 +433,28 @@ class TelegramBills
      */
     public function answerAwait(TelegramLink $link, User $user, array $await, string $text): bool
     {
-        if (($await['action'] ?? '') !== 'bill_pack') {
+        if (!in_array($await['action'] ?? '', ['bill_pack', 'bill_fix'], true)) {
             return false;
         }
         $bill = PurchaseBill::query()->whereIn('status', PurchaseBill::WAITING)->find((int) ($await['bill'] ?? 0));
         if ($bill === null || !$this->commands->can($user, self::PERMISSION)) {
             $this->commands->send($link, 'That bill is no longer on the list.');
+
+            return true;
+        }
+        if ($await['action'] === 'bill_fix') {
+            $result = app(\App\Domains\Inventory\Bills\BillFix::class)->apply($bill, $text);
+            if ($result['failed'] !== []) {
+                $this->commands->send($link, implode("\n", array_map(fn (string $why) => '• ' . TelegramText::e($why), $result['failed'])));
+            }
+            if ($result['done'] === 0) {
+                // Nothing changed: the next message is still a fix.
+                $this->commands->awaitReply($link, $await);
+
+                return true;
+            }
+            [$html, $buttons] = $this->card($bill->refresh(), $user);
+            $this->client->sendMessage($link->bot, $link->chat_id, $html, $buttons);
 
             return true;
         }

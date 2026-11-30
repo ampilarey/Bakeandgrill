@@ -183,6 +183,21 @@ export function BillReaderCard({ part }: { part: 'keys' | 'names' }) {
             </Btn>
           </div>
         </div>
+        <div className="br-names">
+          <label className="br-label" htmlFor="br-approve-as">Approve on the staff bot makes</label>
+          <p className="br-help">
+            A bill sent to the staff bot comes back with Approve. Pick what that does: put the stock in at once, or save a draft
+            that waits under Purchasing → Orders for you to look over and receive.
+          </p>
+          <select
+            id="br-approve-as" className="br-input" style={inputFont({})} data-testid="bill-reader-approve-as" disabled={busy}
+            value={settings.approve_as ?? 'received'}
+            onChange={(e) => void save({ approve_as: e.target.value as 'received' | 'draft' }).then(() => undefined).catch(() => { /* shown above */ })}
+          >
+            <option value="received">A received order: the stock goes in</option>
+            <option value="draft">A draft: I receive it myself</option>
+          </select>
+        </div>
       </section>
     );
   }

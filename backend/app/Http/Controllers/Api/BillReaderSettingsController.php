@@ -34,6 +34,7 @@ class BillReaderSettingsController extends Controller
             'ocr_provider' => ['sometimes', Rule::in(BillReaderSettings::OCR)],
             // Who bills are made out to, separated by commas. Empty puts the usual names back.
             'our_names' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'approve_as' => ['sometimes', 'in:received,draft'],
             // A key that is sent replaces the stored one; "" removes it. Not sent, it is kept.
             'keys' => ['sometimes', 'array'],
             'keys.*' => ['nullable', 'string', 'max:400'],
@@ -51,6 +52,9 @@ class BillReaderSettingsController extends Controller
                 $settings->setModel($p, (string) $data['models'][$p]);
                 $changed[] = "{$p} model";
             }
+        }
+        if (isset($data['approve_as'])) {
+            $settings->setApproveAs((string) $data['approve_as']);
         }
         if (array_key_exists('our_names', $data)) {
             $settings->setOurNames((string) $data['our_names']);

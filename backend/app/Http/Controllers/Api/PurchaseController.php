@@ -110,7 +110,8 @@ class PurchaseController extends Controller
         $billLines = [];
         foreach ($validated['items'] as $i => $item) {
             if (trim((string) ($item['bill_name'] ?? '')) !== '') {
-                $billLines[] = ['bill_name' => (string) $item['bill_name'], 'inventory_item_id' => (int) $item['inventory_item_id']];
+                $billLines[] = ['bill_name' => (string) $item['bill_name'], 'inventory_item_id' => (int) $item['inventory_item_id'], 'unit' => (string) (($item['unit'] ?? '') !== '' ? $item['unit']
+                    : (empty($item['purchase_unit_id']) ? '' : \App\Models\InventoryPurchaseUnit::query()->whereKey((int) $item['purchase_unit_id'])->value('name')))];
             }
             unset($validated['items'][$i]['bill_name']);
         }

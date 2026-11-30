@@ -9,6 +9,8 @@ use App\Models\Purchase;
 use App\Models\PurchaseBill;
 use App\Models\PurchaseReceipt;
 use App\Models\Supplier;
+use App\Services\UnitConversionService;
+use App\Support\MetricUnits;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -33,6 +35,12 @@ class BillReader
 
     /** The long edge a photo is sent at: enough for small print, well under the API's limits. */
     private const MAX_EDGE = 2200;
+
+    /** A line this many times dearer or cheaper per unit than the item's last purchase is pointed out. */
+    public const PRICE_OFF = 5.0;
+
+    /** What a brand-new inventory item can be counted in, offered where the bill is approved. */
+    public const NEW_UNITS = ['g', 'kg', 'ml', 'l', 'piece', 'packet', 'bottle', 'can'];
 
     public function __construct(private readonly BillVision $vision) {}
 
@@ -161,13 +169,18 @@ class BillReader
      * where the bill is being approved: `new_items` are lines whose product is not on
      * file but has a name and a unit to add it by, `new_packs` are lines sold in a pack
      * the item does not have whose size the bill gave, and `ask_packs` are such lines
-     * whose size the person has to say. Each is a list of line positions.
+     * whose size the person has to say. `ask_units` are new products whose own unit nobody
+     * has confirmed yet (owner, 2026-11-30: a new item is asked for its unit, never given one
+     * silently), and `price_off` are lines far dearer or cheaper per unit than the item's last
+     * purchase, until a person says the prices are right. A weight or a volume (kg on an item
+     * counted in g) is neither a new pack nor a question: it converts. Each is a list of line
+     * positions.
      *
-     * @return array{blocking: list<string>, new_items: list<int>, new_packs: list<int>, ask_packs: list<int>}
+     * @return array{blocking: list<string>, new_items: list<int>, new_packs: list<int>, ask_packs: list<int>, ask_units: list<int>, price_off: list<int>}
      */
     public function review(PurchaseBill $bill, bool $mayAddItems = false): array
     {
-        $out = ['blocking' => [], 'new_items' => [], 'new_packs' => [], 'ask_packs' => []];
+        $out = ['blocking' => [], 'new_items' => [], 'new_packs' => [], 'ask_packs' => [], 'ask_units' => [], 'price_off' => []];
         $data = $this->present($bill)['data'];
         if (!is_array($data) || $bill->status !== PurchaseBill::READY) {
             $out['blocking'][] = 'It has not been read.';
@@ -190,16 +203,26 @@ class BillReader
             }
             $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? '')));
             if (empty($line['item'])) {
-                if (!$mayAddItems || trim((string) $line['new_name']) === '' || trim((string) $line['new_unit']) === '') {
+                if (!$mayAddItems || trim((string) $line['new_name']) === '') {
                     $noItem++;
 
                     continue;
                 }
                 $out['new_items'][] = $i;
+                // Its own unit is the person's to say; what one pack holds is asked once that is known.
+                if (empty($line['unit_ok']) || trim((string) $line['new_unit']) === '') {
+                    $out['ask_units'][] = $i;
+
+                    continue;
+                }
                 $own = mb_strtolower(trim((string) $line['new_unit']));
             }
-            if ($line['unit'] !== '' && $line['unit'] !== $own && (empty($line['item']) || $this->packFor($line) === null)) {
+            if ($line['unit'] !== '' && $line['unit'] !== $own && $this->converts($line['unit'], $own) === null
+                && (empty($line['item']) || $this->packFor($line) === null)) {
                 $out[($line['pack_size'] ?? 0) > 0 ? 'new_packs' : 'ask_packs'][] = $i;
+            }
+            if (empty($data['prices_ok']) && ($line['check']['price_off'] ?? null) !== null) {
+                $out['price_off'][] = $i;
             }
         }
         if ($noItem > 0) {
@@ -218,7 +241,41 @@ class BillReader
     /** Nothing left for a person to decide: `purchasePayload()` can be saved as it is. */
     public function ready(array $review): bool
     {
-        return $review['blocking'] === [] && $review['new_items'] === [] && $review['new_packs'] === [] && $review['ask_packs'] === [];
+        return $review['blocking'] === [] && $review['new_items'] === [] && $review['new_packs'] === [] && $review['ask_packs'] === []
+            && ($review['ask_units'] ?? []) === [] && ($review['price_off'] ?? []) === [];
+    }
+
+    /** The unit a new product is counted in, as the person picked it. */
+    public function setNewUnit(PurchaseBill $bill, int $line, string $unit): void
+    {
+        $data = $bill->data;
+        $unit = mb_substr(mb_strtolower(trim($unit)), 0, 40);
+        if (isset($data['lines'][$line]) && $unit !== '') {
+            $data['lines'][$line]['new_unit'] = $unit;
+            $data['lines'][$line]['unit_ok'] = true;
+            $bill->forceFill(['data' => $data])->save();
+        }
+    }
+
+    /** A person looked at the lines whose price is far from last time's and says they are right. */
+    public function pricesChecked(PurchaseBill $bill): void
+    {
+        $data = $bill->data;
+        $data['prices_ok'] = true;
+        $bill->forceFill(['data' => $data])->save();
+    }
+
+    /**
+     * How many of $own one $unit holds without anybody saying: by weight or volume (a kilo is a
+     * thousand grams), else by Inventory → Unit Conversions. Null when neither knows.
+     */
+    private function converts(string $unit, string $own): ?float
+    {
+        if ($unit === '' || $own === '') {
+            return null;
+        }
+
+        return MetricUnits::factor($unit, $own) ?? app(UnitConversionService::class)->factor($unit, $own);
     }
 
     /** How many of the item's own unit one of a line's packs holds, as the person said. */
@@ -244,7 +301,7 @@ class BillReader
             $data = $bill->data;
             foreach ($review['new_items'] as $i) {
                 $line = $data['lines'][$i] ?? null;
-                if ($line === null || !empty($line['item_id'])) {
+                if ($line === null || !empty($line['item_id']) || empty($line['unit_ok']) || trim((string) $line['new_unit']) === '') {
                     continue;
                 }
                 $name = trim((string) $line['new_name']);
@@ -291,6 +348,8 @@ class BillReader
                 'quantity' => $line['quantity'],
                 'unit_cost' => $line['unit_price'],
                 'purchase_unit_id' => $pack,
+                // The bill's unit: with no pack by that name, kg on an item counted in g converts where the order is made.
+                'unit' => $line['unit'] !== '' ? $line['unit'] : null,
                 'brand' => ($line['brand'] ?? '') !== '' ? $line['brand'] : null,
                 // What the bill called it, so the wording is remembered for the next bill.
                 'bill_name' => $line['name'] !== '' ? $line['name'] : null,
@@ -303,8 +362,9 @@ class BillReader
             'purchase_date' => $data['date'],
             'supplier_invoice_no' => $data['bill_no'] !== '' ? $data['bill_no'] : null,
             'bill_id' => $bill->id,
-            // The bill is in hand, so the goods are on the shelf: stock goes in with the order.
-            'status' => 'received',
+            // The bill is in hand, so the goods are on the shelf: stock goes in with the order,
+            // unless the owner has approvals saved as drafts to look over first.
+            'status' => app(BillReaderSettings::class)->approveAs(),
             'items' => $items,
             'paid' => $paid ? 'full' : 'none',
             'paid_method' => $paid ? 'cash' : null,
@@ -313,24 +373,76 @@ class BillReader
 
     /**
      * How many of the item's own unit one of the line's unit holds: 1 when it is bought
-     * in its own unit, the pack's size when the item has that pack, else the size read
-     * off the bill or typed, and null when nobody knows yet.
+     * in its own unit, the pack's size when the item has that pack, a weight or volume
+     * converted (1 kg is 1000 g), else the size read off the bill or typed, and null when
+     * nobody knows yet.
      */
     public function unitsIn(array $line): ?float
     {
+        return $this->how($line)[0];
+    }
+
+    /**
+     * unitsIn(), with how it was come by: own, pack, converted, typed or unknown.
+     *
+     * @return array{0: ?float, 1: string}
+     */
+    private function how(array $line): array
+    {
         $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? $line['new_unit'] ?? '')));
         if ($line['unit'] === '' || $line['unit'] === $own) {
-            return 1.0;
+            return [1.0, 'own'];
         }
         if (!empty($line['item'])) {
             $pack = \App\Models\InventoryPurchaseUnit::query()->where('inventory_item_id', $line['item']['id'])->get(['name', 'base_units'])
                 ->first(fn ($p) => mb_strtolower(trim((string) $p->name)) === $line['unit']);
             if ($pack !== null) {
-                return (float) $pack->base_units;
+                return [(float) $pack->base_units, 'pack'];
+            }
+        }
+        $factor = $this->converts($line['unit'], $own);
+        if ($factor !== null && $factor > 0) {
+            return [$factor, $factor == 1.0 ? 'own' : 'converted'];
+        }
+
+        return ($line['pack_size'] ?? 0) > 0 ? [(float) $line['pack_size'], 'typed'] : [null, 'unknown'];
+    }
+
+    /**
+     * What a line puts on the shelf, in the item's own unit, and how its price stands
+     * beside the last purchase of that item: what the person checks before approving.
+     *
+     * @return array{own: string, per: ?float, how: string, quantity: ?float, unit_cost: ?float, last_cost: ?float, price_off: ?string, times: ?float}
+     */
+    private function check(array $line, ?float $last): array
+    {
+        [$per, $how] = $this->how($line);
+        $quantity = $per !== null ? round($line['quantity'] * $per, 4) : null;
+        $cost = $quantity !== null && $quantity > 0 ? round($line['amount'] / $quantity, 6) : null;
+        $off = $times = null;
+        if ($cost !== null && $cost > 0 && $last !== null && $last > 0) {
+            $ratio = $cost / $last;
+            if ($ratio >= self::PRICE_OFF) {
+                [$off, $times] = ['high', round($ratio, 1)];
+            } elseif ($ratio <= 1 / self::PRICE_OFF) {
+                [$off, $times] = ['low', round(1 / $ratio, 1)];
             }
         }
 
-        return ($line['pack_size'] ?? 0) > 0 ? (float) $line['pack_size'] : null;
+        return [
+            'own' => (string) ($line['item']['unit'] ?? $line['new_unit'] ?? ''),
+            'per' => $per, 'how' => $how, 'quantity' => $quantity, 'unit_cost' => $cost,
+            'last_cost' => $last, 'price_off' => $off, 'times' => $times,
+        ];
+    }
+
+    /** What one of the item's own unit cost the last time it was bought, if it ever was. */
+    private function lastCost(InventoryItem $item): ?float
+    {
+        $cost = \App\Models\PurchaseItem::query()->where('inventory_item_id', $item->id)->where('unit_cost', '>', 0)->latest('id')->value('unit_cost');
+        $cost = $cost !== null ? (float) $cost : (float) ($item->last_purchase_price ?? 0);
+
+        return $cost > 0 ? $cost : null;
     }
 
     /** The id of the item's pack the line's unit names, if it has one by that name. */
@@ -428,10 +540,12 @@ class BillReader
                 $item = $line['item_id'] ? $items->get($line['item_id']) : null;
                 $line['item_id'] = $item?->id;
                 $line['item'] = $item?->toArray();
+                $line['check'] = $this->check($line, $item !== null ? $this->lastCost($item) : null);
 
                 return $line;
             }, $data['lines'] ?? []);
             $data['seen_before'] = $this->seenBefore($data);
+            $data['approve_as'] = app(BillReaderSettings::class)->approveAs();
         }
 
         return [
@@ -523,6 +637,13 @@ class BillReader
             if ($name === '' && $id === 0) {
                 continue;
             }
+            $unit = mb_strtolower($text($line['unit'] ?? '', 40));
+            // "Kgs." and "kilo" are kg: one spelling, so the form's unit box and the conversion both know it.
+            $unit = MetricUnits::canon($unit) ?? $unit;
+            // A bill that prints no unit, for a wording a person last bought by the kilo, is by the kilo again.
+            if ($unit === '' && $known->has($id)) {
+                $unit = (string) ($names->unitFor($name, $id) ?? '');
+            }
             $lines[] = [
                 'name' => $name,
                 'item_id' => $known->has($id) ? $id : null,
@@ -530,7 +651,7 @@ class BillReader
                 'new_name' => $text($line['new_name'] ?? '') ?: $name,
                 'new_unit' => $text($line['new_unit'] ?? '', 40),
                 'quantity' => $qty,
-                'unit' => mb_strtolower($text($line['unit'] ?? '', 40)),
+                'unit' => $unit,
                 'pack_size' => $num($line['pack_size'] ?? 0),
                 'unit_price' => $price,
                 'amount' => round($amount, 2),

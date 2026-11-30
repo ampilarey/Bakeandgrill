@@ -201,6 +201,15 @@ class BillReaderSettingsTest extends TestCase
         $this->putJson('/api/purchasing/bill-reader', ['our_names' => ''])->assertJsonPath('our_names', 'Bake & Grill, Akuru Institute');
     }
 
+    /** Owner, 2026-11-30: what Approve on the staff bot makes is the owner's pick. */
+    public function test_approve_makes_a_received_order_unless_set_to_a_draft(): void
+    {
+        Sanctum::actingAs($this->makeOwner(), ['staff']);
+        $this->getJson('/api/purchasing/bill-reader')->assertOk()->assertJsonPath('approve_as', 'received');
+        $this->putJson('/api/purchasing/bill-reader', ['approve_as' => 'draft'])->assertOk()->assertJsonPath('approve_as', 'draft');
+        $this->putJson('/api/purchasing/bill-reader', ['approve_as' => 'anything'])->assertStatus(422);
+    }
+
     public function test_only_someone_who_may_change_settings_reaches_the_keys(): void
     {
         Sanctum::actingAs($this->makeStaff(), ['staff']);

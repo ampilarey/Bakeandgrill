@@ -30,7 +30,7 @@ class BillNames
         return mb_substr(trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text))), 0, 191);
     }
 
-    public function remember(string $kind, string $text, int $targetId): void
+    public function remember(string $kind, string $text, int $targetId, ?string $unit = null): void
     {
         $key = self::key($text);
         if ($key === '' || $targetId <= 0) {
@@ -41,13 +41,15 @@ class BillNames
         if ($row === null) {
             DB::table(self::TABLE)->insert([
                 'kind' => $kind, 'key' => $key, 'text' => mb_substr(trim($text), 0, 255), $column => $targetId,
-                'uses' => 1, 'created_at' => now(), 'updated_at' => now(),
+                'unit' => $unit, 'uses' => 1, 'created_at' => now(), 'updated_at' => now(),
             ]);
 
             return;
         }
         DB::table(self::TABLE)->where('id', $row->id)->update([
             $column => $targetId,
+            // The unit the person left on the line this time: a later answer replaces an earlier one.
+            'unit' => $unit,
             // The same answer again is one more use; a new answer starts over.
             'uses' => (int) $row->{$column} === $targetId ? $row->uses + 1 : 1,
             'updated_at' => now(),
@@ -58,7 +60,10 @@ class BillNames
      * A bill was saved as a purchase: keep what it called the shop and each line,
      * where that differs from the name on file.
      *
-     * @param array<int, array{bill_name: string, inventory_item_id: int}> $lines
+     * A line's `unit` (the unit it was bought in, when not the item's own) is kept with its wording, so a bill
+     * that never prints "kg" is read as kilos the next time.
+     *
+     * @param array<int, array{bill_name: string, inventory_item_id: int, unit?: string}> $lines
      */
     public function learn(string $billShop, ?Supplier $supplier, array $lines): void
     {
@@ -68,8 +73,9 @@ class BillNames
         $names = InventoryItem::query()->whereIn('id', array_column($lines, 'inventory_item_id'))->pluck('name', 'id');
         foreach ($lines as $line) {
             $name = (string) ($names[$line['inventory_item_id']] ?? '');
-            if ($name !== '' && self::key($line['bill_name']) !== self::key($name)) {
-                $this->remember('item', $line['bill_name'], $line['inventory_item_id']);
+            $unit = mb_strtolower(trim((string) ($line['unit'] ?? '')));
+            if ($name !== '' && ($unit !== '' || self::key($line['bill_name']) !== self::key($name))) {
+                $this->remember('item', $line['bill_name'], $line['inventory_item_id'], $unit !== '' ? mb_substr($unit, 0, 40) : null);
             }
         }
     }
@@ -88,6 +94,14 @@ class BillNames
         $id = DB::table(self::TABLE)->where('kind', 'item')->where('key', self::key($text))->value('inventory_item_id');
 
         return $id !== null && InventoryItem::query()->whereKey($id)->where('is_active', true)->exists() ? (int) $id : null;
+    }
+
+    /** The unit a wording was bought in the last time a person settled it, if it was not the item's own. */
+    public function unitFor(string $text, int $itemId): ?string
+    {
+        $unit = DB::table(self::TABLE)->where('kind', 'item')->where('key', self::key($text))->where('inventory_item_id', $itemId)->value('unit');
+
+        return is_string($unit) && trim($unit) !== '' ? $unit : null;
     }
 
     /** For the reader: the wordings people have settled, most used first. */

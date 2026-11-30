@@ -112,4 +112,17 @@ describe('API keys: the services and their keys', () => {
     expect(screen.queryByText('Paste the key')).toBeNull();
     expect(screen.queryByRole('button', { name: /Save key/ })).toBeNull();
   });
+
+  // Owner, 2026-11-30: what Approve on the staff bot makes is picked here.
+  it('lets the owner have Approve save a draft instead of putting the stock in', async () => {
+    const settings = { provider: 'google', our_names: 'Bake & Grill', approve_as: 'received', providers: [provider({}), google({ has_key: true })] };
+    getBillReader.mockResolvedValue(settings);
+    saveBillReader.mockResolvedValue({ ...settings, approve_as: 'draft' });
+    render(<MemoryRouter><BillReaderCard part="names" /></MemoryRouter>);
+    const pick = await screen.findByTestId('bill-reader-approve-as');
+    expect(pick).toHaveValue('received');
+    fireEvent.change(pick, { target: { value: 'draft' } });
+    await waitFor(() => expect(saveBillReader).toHaveBeenCalledWith({ approve_as: 'draft' }));
+    await waitFor(() => expect(screen.getByTestId('bill-reader-approve-as')).toHaveValue('draft'));
+  });
 });
