@@ -180,7 +180,7 @@ class BillReader
      */
     public function review(PurchaseBill $bill, bool $mayAddItems = false): array
     {
-        $out = ['blocking' => [], 'new_items' => [], 'new_packs' => [], 'ask_packs' => [], 'ask_units' => [], 'price_off' => []];
+        $out = ['blocking' => [], 'new_items' => [], 'new_packs' => [], 'ask_packs' => [], 'ask_units' => [], 'price_off' => [], 'same_bill' => []];
         $data = $this->present($bill)['data'];
         if (!is_array($data) || $bill->status !== PurchaseBill::READY) {
             $out['blocking'][] = 'It has not been read.';
@@ -193,8 +193,9 @@ class BillReader
         if (empty($data['date'])) {
             $out['blocking'][] = 'The date could not be read.';
         }
-        if (!empty($data['seen_before'])) {
-            $out['blocking'][] = 'A purchase with this bill number is already on file.';
+        // It may be a bill already entered: asked about where it is approved, until someone says it is another.
+        if (!empty($data['seen_before']) && empty($data['different_ok'])) {
+            $out['same_bill'][] = (string) $data['seen_before']['why'];
         }
         $noItem = $unsure = 0;
         foreach ($data['lines'] as $i => $line) {
@@ -242,7 +243,7 @@ class BillReader
     public function ready(array $review): bool
     {
         return $review['blocking'] === [] && $review['new_items'] === [] && $review['new_packs'] === [] && $review['ask_packs'] === []
-            && ($review['ask_units'] ?? []) === [] && ($review['price_off'] ?? []) === [];
+            && ($review['ask_units'] ?? []) === [] && ($review['price_off'] ?? []) === [] && ($review['same_bill'] ?? []) === [];
     }
 
     /** Spellings of one counting unit: a bill's "BTL" is the item's "bottle". */
@@ -673,7 +674,7 @@ class BillReader
 
                 return $line;
             }, $data['lines'] ?? []);
-            $data['seen_before'] = $this->seenBefore($data);
+            $data['seen_before'] = $this->seenBefore($data, $bill->id);
             $data['approve_as'] = app(BillReaderSettings::class)->approveAs();
         }
 
@@ -688,19 +689,76 @@ class BillReader
         ];
     }
 
-    /** A purchase already on file with this shop's bill number: the bill may have been entered. */
-    private function seenBefore(array $data): ?array
+    /**
+     * This bill may already have been entered (owner, 2026-11-30: "if the date and all the items and
+     * prices match, notify and ask to check"): a purchase with its bill number (`why` number), a purchase
+     * of the same day whose lines come to the same amounts (`same`, which catches a second photo of a
+     * handwritten bill with no number), or another copy still waiting on the list (`waiting`). It is
+     * pointed out and asked about, never decided here: two real bills can look alike.
+     *
+     * @return array{why: string, purchase_id: ?int, purchase_number: ?string, purchase_date: ?string, shop: ?string, total: ?float, bill_id: ?int}|null
+     */
+    private function seenBefore(array $data, ?int $billId = null): ?array
     {
+        $found = fn (Purchase $p, string $why): array => [
+            'why' => $why,
+            'purchase_id' => $p->id,
+            'purchase_number' => $p->purchase_number,
+            'purchase_date' => $p->purchase_date ? Carbon::parse($p->purchase_date)->toDateString() : null,
+            'shop' => $p->supplier?->name ?? $p->supplier_name_text,
+            'total' => round((float) $p->total, 2),
+            'bill_id' => null,
+        ];
         $no = trim((string) ($data['bill_no'] ?? ''));
-        if ($no === '') {
+        if ($no !== '') {
+            $purchase = Purchase::query()->where('supplier_invoice_no', $no)->latest('id')->first();
+            if ($purchase !== null) {
+                return $found($purchase, 'number');
+            }
+        }
+
+        $date = $data['date'] ?? null;
+        $amounts = $this->amounts(array_column($data['lines'] ?? [], 'amount'));
+        if (empty($date) || $amounts === []) {
             return null;
         }
-        $purchase = Purchase::query()->where('supplier_invoice_no', $no)->latest('id')->first();
+        $total = array_sum($amounts) / 100;
+        $purchases = Purchase::query()->with(['items', 'supplier'])->whereDate('purchase_date', $date)
+            ->whereBetween('total', [$total - 0.05, $total + 0.05])->where('status', '!=', 'cancelled')->latest('id')->limit(20)->get();
+        foreach ($purchases as $purchase) {
+            if ($this->amounts($purchase->items->pluck('total_cost')->all()) === $amounts) {
+                return $found($purchase, 'same');
+            }
+        }
+        // The same bill photographed twice, neither entered yet: the older copy is the one to keep.
+        $others = PurchaseBill::query()->where('status', PurchaseBill::READY)
+            ->when($billId !== null, fn ($q) => $q->where('id', '<', $billId))->latest('id')->limit(50)->get();
+        foreach ($others as $other) {
+            $theirs = is_array($other->data) ? $other->data : [];
+            if (($theirs['date'] ?? null) === $date && $this->amounts(array_column($theirs['lines'] ?? [], 'amount')) === $amounts) {
+                return ['why' => 'waiting', 'purchase_id' => null, 'purchase_number' => null, 'purchase_date' => $date,
+                    'shop' => (string) ($theirs['shop'] ?? ''), 'total' => round($total, 2), 'bill_id' => $other->id];
+            }
+        }
 
-        return $purchase === null ? null : [
-            'purchase_id' => $purchase->id,
-            'purchase_date' => $purchase->purchase_date ? Carbon::parse($purchase->purchase_date)->toDateString() : null,
-        ];
+        return null;
+    }
+
+    /** Line amounts as a sorted list of whole laari, so two bills' lines compare whatever their order. */
+    private function amounts(array $values): array
+    {
+        $out = array_map(fn ($v) => (int) round((float) $v * 100), $values);
+        sort($out);
+
+        return $out;
+    }
+
+    /** A person looked and says this is another bill than the one it resembles. */
+    public function differentBill(PurchaseBill $bill): void
+    {
+        $data = $bill->data;
+        $data['different_ok'] = true;
+        $bill->forceFill(['data' => $data])->save();
     }
 
     /** What is on file, so a line can be matched to an item and a shop to a supplier. */

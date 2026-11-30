@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { PurchaseOrdersPage, billCheckText, billLineText, billPackText, linesFromBill } from '../pages/PurchaseOrdersPage';
+import { PurchaseOrdersPage, billCheckText, billLineText, billPackText, billSeenText, linesFromBill } from '../pages/PurchaseOrdersPage';
 import { billSummary } from '../components/purchasebills/BillsToCheck';
 import type { PurchaseBill } from '../api/purchasing';
 
@@ -120,6 +120,13 @@ describe('Read bills', () => {
     expect(billPackText({ ...base, inner_per_unit: 24, each_size: 340, each_unit: 'g' })).toBe('1 ctn = 24 packs of 340 g.');
     expect(billPackText({ ...base, unit: 'bottle', inner_per_unit: 1, each_size: 3, each_unit: 'kg' })).toBe('Each is 3 kg.');
     expect(billPackText(base)).toBeNull();
+  });
+
+  it('says which order a bill may already be, and why', () => {
+    expect(billSeenText({ why: 'same', purchase_id: 4, purchase_number: 'PO-0042', purchase_date: '2026-11-28' }))
+      .toBe('This may already be entered: the same date and the same item amounts are on purchase order PO-0042 (2026-11-28). Create this one only if it is a different bill.');
+    expect(billSeenText({ why: 'waiting', purchase_id: null, purchase_date: '2026-11-28', bill_id: 9 })).toContain('It may be the same bill sent twice.');
+    expect(billSeenText({ purchase_id: 4, purchase_date: '2026-11-28' })).toContain('A purchase with this bill number is already on file (2026-11-28).');
   });
 
   it('sends each picked file and reads it, one after another', async () => {

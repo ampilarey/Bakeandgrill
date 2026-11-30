@@ -33,6 +33,9 @@ class SupplierFrequentItemsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The dates below are the owner's own, from September 2026: the clock stands there, so they
+        // stay inside the 90 days a purchase may be dated back however long after this is run.
+        $this->travelTo('2026-09-10 12:00:00');
         PermissionCatalogSync::sync();
         Sanctum::actingAs($this->makeOwner(), ['staff']);
 

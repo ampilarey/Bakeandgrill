@@ -299,8 +299,15 @@ export type BillData = {
   note: string;
   lines: BillLine[];
   lines_total: number;
-  /** A purchase already on file with this bill number. */
-  seen_before: { purchase_id: number; purchase_date: string | null } | null;
+  /**
+   * This bill may already be entered: a purchase with its bill number (`number`), one of the same day whose
+   * lines come to the same amounts (`same`), or another copy still waiting on the list (`waiting`).
+   */
+  seen_before: {
+    why?: 'number' | 'same' | 'waiting';
+    purchase_id: number | null; purchase_number?: string | null; purchase_date: string | null;
+    shop?: string | null; total?: number | null; bill_id?: number | null;
+  } | null;
 };
 
 export type PurchaseBill = {

@@ -1409,7 +1409,13 @@ asks its own questions item by item, in the card's order. Never put a list of co
 again. A question on the card says which item it is for, in its words and on each button
 ("2: bottle"; owner, same day: "This bottom part (g, kg…) is for item 1 or 2?"), and a unit is compared by its word, not
 its spelling (`BillReader::unitWord()`, `SAME_UNIT`: "btl" is bottle, "pcs" is piece), so a bill's BTL for an item
-counted in bottles is its own unit and is never sent on as a pack. A new thing to check on a bill is a list in `review()`
+counted in bottles is its own unit and is never sent on as a pack. **A bill that may already be entered is asked about** (owner, same day: "If the date and all the items
+and prices match notify and ask to check"): `seenBefore()` finds a purchase with the bill's number (`why` number), a
+purchase of the same day whose line amounts are the same whatever their order (`same`, the second photo of a handwritten
+bill with no number), or an earlier copy still waiting on the list (`waiting`); `review()` puts it in `same_bill`, which
+is no longer `blocking`: the card says which order it resembles and offers Remove or It is a different bill (`pbd`,
+`data.different_ok`) before any other question, and the Admin banner says the same (`billSeenText()`). It is never
+decided for the person, since two real bills can look alike. A new thing to check on a bill is a list in `review()`
 that `ready()` holds empty; a new fix is a case in `BillFix::one()` and a line in `HELP`; never a second converter
 beside `MetricUnits`. `TelegramBillsTest`, `BillReaderSettingsTest`, `ReadBills.test.tsx`, `BillReaderCard.test.tsx`.
 

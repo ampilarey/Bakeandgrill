@@ -609,4 +609,56 @@ class TelegramBillsTest extends TestCase
         $this->assertSame('ml', $item->unit);
         $this->assertEquals(3000, $item->fresh()->current_stock);
     }
+
+    /** Owner, 2026-11-30: "If the date and all the items and prices match, notify and ask to check". */
+    public function test_a_second_photo_of_a_bill_is_pointed_out_and_asked_about_before_anything_is_entered(): void
+    {
+        // A handwritten bill: no number to go by.
+        $answer = $this->answer([], ['bill_no' => '']);
+        $this->reader($answer);
+        $this->photo();
+        $first = PurchaseBill::firstOrFail();
+        $this->press('pba:' . $first->id);
+        $purchase = Purchase::firstOrFail();
+
+        // The same bill photographed again: same day, same line amounts.
+        $this->photo();
+        $second = PurchaseBill::query()->latest('id')->firstOrFail();
+        $card = $this->sent('5550001');
+        $card = end($card);
+        $this->assertStringContainsString('This may already be entered.', $card['text']);
+        $this->assertStringContainsString('The same date and the same item amounts are on purchase order ' . $purchase->purchase_number, $card['text']);
+        $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
+        $this->press('pba:' . $second->id);
+        $this->assertSame(1, Purchase::count());
+
+        // Really another bill: said so, and it goes on as any bill does.
+        $this->press('pbd:' . $second->id);
+        $this->assertStringContainsString('pba:' . $second->id, json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pba:' . $second->id);
+        $this->assertSame(2, Purchase::count());
+    }
+
+    public function test_the_same_bill_number_asks_too_and_two_copies_waiting_point_at_each_other(): void
+    {
+        $this->reader($this->answer());
+        $this->photo();
+        $this->photo();
+        [$one, $two] = PurchaseBill::query()->orderBy('id')->get()->all();
+        // Neither is entered yet: the later copy says the earlier is waiting.
+        $this->assertStringContainsString('This may be the same bill sent twice.', $this->lastText('5550001'));
+        $this->assertSame([], app(\App\Domains\Inventory\Bills\BillReader::class)->review($one)['same_bill']);
+
+        $this->press('pba:' . $one->id);
+        $this->assertSame('number', app(\App\Domains\Inventory\Bills\BillReader::class)->review($two->fresh())['same_bill'][0]);
+        $this->press('pba:' . $two->id);
+        $this->assertSame(1, Purchase::count());
+
+        // A different day and different amounts is no match.
+        $this->reader($this->answer([
+            ['name' => 'WHEAT FLOUR 1KG', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 3, 'unit' => '', 'pack_size' => 0, 'unit_price' => 22, 'amount' => 66, 'gst' => false, 'unsure' => false],
+        ], ['bill_no' => '', 'total' => 66]));
+        $this->photo();
+        $this->assertStringNotContainsString('This may', $this->lastText('5550001'));
+    }
 }

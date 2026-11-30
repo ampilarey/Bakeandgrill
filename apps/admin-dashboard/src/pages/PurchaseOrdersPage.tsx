@@ -15,7 +15,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
 import { ScanSheet } from '../components/ScanSheet';
 import { BillsToCheck, viewBill } from '../components/purchasebills/BillsToCheck';
-import type { BillLine, PurchaseBill } from '../api/purchasing';
+import type { BillData, BillLine, PurchaseBill } from '../api/purchasing';
 import { countScannedItem } from '../utils/receivingScan';
 import { asPacks, describePack, tidyNumber } from '../utils/packDetails';
 
@@ -234,6 +234,16 @@ export function billPackText(b: NonNullable<ManualPoLine['bill']>): string | nul
   if (!b.inner_per_unit || !b.each_size) return null;
   const each = `${tidyNumber(b.each_size)} ${b.each_unit ?? ''}`.trim();
   return b.inner_per_unit > 1 ? `1 ${b.unit || 'pack'} = ${tidyNumber(b.inner_per_unit)} packs of ${each}.` : `Each is ${each}.`;
+}
+
+/** A bill that may already be entered, in words: which order it resembles and why. */
+export function billSeenText(seen: NonNullable<BillData['seen_before']>): string {
+  const when = seen.purchase_date ? ` (${seen.purchase_date})` : '';
+  const end = ' Create this one only if it is a different bill.';
+  if (seen.why === 'waiting') return `The same date and item amounts are on another bill waiting on this list. It may be the same bill sent twice.${end}`;
+  const order = seen.purchase_number ? `purchase order ${seen.purchase_number}${when}` : `a purchase${when}`;
+  if (seen.why === 'same') return `This may already be entered: the same date and the same item amounts are on ${order}.${end}`;
+  return `A purchase with this bill number is already on file${when}.${end}`;
 }
 
 /** The price of one gram is cents and less: shown with the decimals it needs. */
@@ -1865,7 +1875,7 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
               {billFor.data.note && <p className="po-note po-note--warn">{billFor.data.note}</p>}
               {billFor.data.seen_before && (
                 <p className="po-note po-note--warn" data-testid="manual-po-bill-seen">
-                  A purchase with this bill number is already on file{billFor.data.seen_before.purchase_date ? ` (${billFor.data.seen_before.purchase_date})` : ''}. Create this one only if it is a different bill.
+                  {billSeenText(billFor.data.seen_before)}
                 </p>
               )}
               {!billFor.data.date && (

@@ -26,6 +26,8 @@ class PurchaseDateSerialisationTest extends TestCase
 
     public function test_a_purchase_date_comes_back_as_the_day_that_was_typed(): void
     {
+        // The dates below are September 2026: the clock stands there, inside the 90 days a purchase may be dated back.
+        $this->travelTo('2026-09-10 12:00:00');
         PermissionCatalogSync::sync();
         Sanctum::actingAs($this->makeOwner(), ['staff']);
 

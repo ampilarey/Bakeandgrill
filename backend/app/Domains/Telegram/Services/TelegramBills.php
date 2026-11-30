@@ -226,8 +226,18 @@ class TelegramBills
         if ($data['gst_total'] > 0) {
             $lines[] = 'GST on the bill: ' . $money($data['gst_total']);
         }
-        if (!empty($data['seen_before'])) {
-            $lines[] = '⚠ A purchase with this bill number is already on file.';
+        $seen = $data['seen_before'] ?? null;
+        $seenWords = null;
+        if ($seen !== null) {
+            $what = $seen['purchase_number'] !== null
+                ? 'purchase order ' . $e($seen['purchase_number']) . ' (' . $e((string) $seen['shop']) . ', ' . \Carbon\Carbon::parse($seen['purchase_date'])->format('j M Y') . ', ' . $money((float) $seen['total']) . ')'
+                : 'another bill waiting on your list (' . $e((string) $seen['shop']) . ', ' . $money((float) $seen['total']) . ')';
+            $seenWords = match ($seen['why']) {
+                'number' => '⚠ <b>This may already be entered.</b> The same bill number is on ' . $what . '.',
+                'same' => '⚠ <b>This may already be entered.</b> The same date and the same item amounts are on ' . $what . '.',
+                default => '⚠ <b>This may be the same bill sent twice.</b> The same date and item amounts are on ' . $what . '.',
+            };
+            $lines[] = $seenWords;
         }
         if ($data['note'] !== '') {
             $lines[] = '<i>' . $e($data['note']) . '</i>';
@@ -243,6 +253,18 @@ class TelegramBills
             $lines[] = 'Fix it here, or open it in Admin.';
 
             return [implode("\n", $lines), [[$fix], [$open, $remove]]];
+        }
+
+        // Maybe entered already: a person looks before anything else is asked.
+        if ($review['same_bill'] !== []) {
+            $lines[] = '';
+            $lines[] = 'Check before you go on. If it is the same bill, tap Remove: nothing is entered from this one. If it is really another bill, say so.';
+
+            return [implode("\n", $lines), [
+                [$remove],
+                [['text' => 'It is a different bill', 'callback_data' => 'pbd:' . $bill->id]],
+                [$open],
+            ]];
         }
 
         // What the bot settles itself, said before it is done.
@@ -481,8 +503,10 @@ class TelegramBills
             return;
         }
 
-        if ($action === 'pbu' || $action === 'pbk' || $action === 'pbv') {
-            if ($action === 'pbv') {
+        if ($action === 'pbu' || $action === 'pbk' || $action === 'pbv' || $action === 'pbd') {
+            if ($action === 'pbd') {
+                $reader->differentBill($bill);
+            } elseif ($action === 'pbv') {
                 // The offered size (a kilo of a liquid as a litre), worked out again here, never taken from the button.
                 $guess = $reader->liquidGuess($reader->present($bill)['data']['lines'][$lineNo] ?? []);
                 if ($guess === null) {
@@ -520,9 +544,10 @@ class TelegramBills
 
         // Asked again at the press: an item may have been switched off since the card was sent.
         $review = $reader->review($bill, $mayAdd);
-        if ($review['blocking'] !== [] || $review['ask_packs'] !== [] || $review['ask_units'] !== [] || $review['price_off'] !== []) {
+        if ($review['blocking'] !== [] || $review['ask_packs'] !== [] || $review['ask_units'] !== [] || $review['price_off'] !== [] || $review['same_bill'] !== []) {
             $this->client->answerCallback($bot, $callbackId, match (true) {
                 $review['blocking'] !== [] => 'Not yet: ' . $review['blocking'][0],
+                $review['same_bill'] !== [] => 'This may already be entered. Check the card first.',
                 $review['ask_units'] !== [] => 'Say what the new item is counted in first.',
                 $review['ask_packs'] !== [] => 'Say how many are in one pack first.',
                 default => 'Check the prices marked on the card first.',
