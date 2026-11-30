@@ -1094,7 +1094,7 @@ export const GUIDES: Guide[] = [
       'The purchase order is made as received, so the stock goes in, and the bill is kept as its receipt.',
     ],
     notes: [
-      'A product that is not in your inventory yet: the bot asks what you count it in (g, kg, ml, l, piece, packet). Tap one. It is added when you approve, and the button reads Add and approve.',
+      'A product that is not in your inventory yet: the bot asks what you count it in (g, kg, ml, l, piece, packet). The message and each button say which item they are for, such as 2: bottle. Tap one. It is added when you approve, and the button reads Add and approve.',
       'If the new product is really one you already have under another name, tap Fix something and send 2 item and its name.',
       'Weights and volumes are turned into the item\'s own unit by themselves: kg into g, litres into ml. Nothing to set up.',
       'A line such as (24X340 GM) is read as a carton of 24 packs of 340 g. For an item you count in pieces the bot asks only how many are in one 340 g pack. Send 10 and it works out 240 for the carton. Both sizes are remembered, so the next bill asks nothing.',

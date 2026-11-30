@@ -1393,7 +1393,10 @@ asked (`asksInner()`, "how many piece in one 340 g pack", `setEachHolds()`, or `
 item as its own pack beside the carton's (`innerName()`, "340 g pack" = 10, made in `settle()`), so a later carton, box
 or loose pack of it asks nothing. The reader's own `pack_size` never stands in for it (24 there was packs, not
 sausages); a person's figure (`pack_ok`) wins over both. A new item's quantity stays in the unit the bill suggested when
-another is picked (`setNewUnit()`: 1 bottle of an item counted in g is a bottle of 3000 g, never 1 g). A new thing to check on a bill is a list in `review()`
+another is picked (`setNewUnit()`: 1 bottle of an item counted in g is a bottle of 3000 g, never 1 g). A question on the card says which item it is for, in its words and on each button
+("2: bottle"; owner, same day: "This bottom part (g, kg…) is for item 1 or 2?"), and a unit is compared by its word, not
+its spelling (`BillReader::unitWord()`, `SAME_UNIT`: "btl" is bottle, "pcs" is piece), so a bill's BTL for an item
+counted in bottles is its own unit and is never sent on as a pack. A new thing to check on a bill is a list in `review()`
 that `ready()` holds empty; a new fix is a case in `BillFix::one()` and a line in `HELP`; never a second converter
 beside `MetricUnits`. `TelegramBillsTest`, `BillReaderSettingsTest`, `ReadBills.test.tsx`, `BillReaderCard.test.tsx`.
 

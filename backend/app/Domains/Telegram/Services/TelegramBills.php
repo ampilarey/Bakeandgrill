@@ -254,7 +254,7 @@ class TelegramBills
             $i = $review['ask_units'][0];
             $line = $data['lines'][$i];
             $lines[] = '';
-            $lines[] = '<b>' . TelegramText::e($line['new_name']) . '</b> (line ' . ($i + 1) . ') is new. What will you count it in on the shelf? '
+            $lines[] = '👇 <b>The buttons below are for item ' . ($i + 1) . ', ' . TelegramText::e($line['new_name']) . '.</b> It is new. What will you count it in on the shelf? '
                 . 'Every later bill for it is turned into this unit.'
                 . ($line['new_unit'] !== '' ? ' The bill suggests ' . TelegramText::e($line['new_unit']) . '.' : '')
                 . ' If it is already in your inventory under another name, tap Fix something and send <code>' . ($i + 1) . ' item its name</code>.';
@@ -262,7 +262,7 @@ class TelegramBills
             if ($line['new_unit'] !== '' && !in_array($line['new_unit'], $units, true) && strlen($line['new_unit']) <= 20) {
                 $units[] = $line['new_unit'];
             }
-            $rows = array_chunk(array_map(fn (string $u) => ['text' => $u, 'callback_data' => 'pbu:' . $bill->id . '.' . $i . '.' . $u], $units), 4);
+            $rows = array_chunk(array_map(fn (string $u) => ['text' => ($i + 1) . ': ' . $u, 'callback_data' => 'pbu:' . $bill->id . '.' . $i . '.' . $u], $units), 4);
 
             return [implode("\n", $lines), [...$rows, [$fix], [$open, $remove]]];
         }
@@ -282,7 +282,7 @@ class TelegramBills
             $lines[] = '';
             // The bill spelt the pack out: only what one inner pack holds is asked, and the rest is worked out.
             $one = $reader->asksInner($line) ? $reader->innerName($line) : $line['unit'];
-            $lines[] = 'Before this can be approved: how many ' . TelegramText::e($unitOf($line)) . ' are in one <b>' . TelegramText::e($one) . '</b> of ' . TelegramText::e($nameOf($line)) . '?'
+            $lines[] = '👇 <b>Item ' . ($i + 1) . ', ' . TelegramText::e($nameOf($line)) . '.</b> Before this can be approved: how many ' . TelegramText::e($unitOf($line)) . ' are in one <b>' . TelegramText::e($one) . '</b> of ' . TelegramText::e($nameOf($line)) . '?'
                 . ($reader->asksInner($line) && $line['inner_per_unit'] > 1
                     ? ' The ' . TelegramText::e($line['unit']) . ' of ' . $qty((float) $line['inner_per_unit']) . ' is worked out from it, and both are remembered.'
                     : '');

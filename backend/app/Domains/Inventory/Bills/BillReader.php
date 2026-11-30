@@ -217,7 +217,7 @@ class BillReader
                 }
                 $own = mb_strtolower(trim((string) $line['new_unit']));
             }
-            if ($line['unit'] !== '' && $line['unit'] !== $own && $this->converts($line['unit'], $own) === null
+            if ($line['unit'] !== '' && self::unitWord($line['unit']) !== self::unitWord($own) && $this->converts($line['unit'], $own) === null
                 && (empty($line['item']) || $this->packFor($line) === null)) {
                 $out[$this->unitsIn($line) !== null ? 'new_packs' : 'ask_packs'][] = $i;
             }
@@ -245,6 +245,24 @@ class BillReader
             && ($review['ask_units'] ?? []) === [] && ($review['price_off'] ?? []) === [];
     }
 
+    /** Spellings of one counting unit: a bill's "BTL" is the item's "bottle". */
+    private const SAME_UNIT = [
+        'btl' => 'bottle', 'btls' => 'bottle', 'bot' => 'bottle', 'bottles' => 'bottle',
+        'pc' => 'piece', 'pcs' => 'piece', 'pieces' => 'piece', 'nos' => 'piece', 'no' => 'piece', 'ea' => 'piece', 'each' => 'piece', 'unit' => 'piece', 'units' => 'piece',
+        'pkt' => 'packet', 'pkts' => 'packet', 'packets' => 'packet', 'pack' => 'packet', 'packs' => 'packet',
+        'cans' => 'can', 'tin' => 'can', 'tins' => 'can',
+        'ctn' => 'carton', 'ctns' => 'carton', 'cartons' => 'carton',
+        'box' => 'box', 'boxes' => 'box', 'bx' => 'box',
+    ];
+
+    /** A unit as one word however it is spelt, so "btl" and "bottle", "Kgs" and "kg" compare equal. */
+    public static function unitWord(?string $unit): string
+    {
+        $u = trim(mb_strtolower((string) $unit), " .\t");
+
+        return MetricUnits::canon($u) ?? self::SAME_UNIT[$u] ?? $u;
+    }
+
     /** The unit a new product is counted in, as the person picked it. */
     public function setNewUnit(PurchaseBill $bill, int $line, string $unit): void
     {
@@ -254,7 +272,7 @@ class BillReader
             // The quantity was read in the unit the bill suggested: "1 bottle" stays one bottle when
             // the item is to be counted in g, and what a bottle holds is worked out or asked.
             $was = mb_strtolower(trim((string) ($data['lines'][$line]['new_unit'] ?? '')));
-            if (($data['lines'][$line]['unit'] ?? '') === '' && $was !== '' && $was !== $unit) {
+            if (($data['lines'][$line]['unit'] ?? '') === '' && $was !== '' && self::unitWord($was) !== self::unitWord($unit)) {
                 $data['lines'][$line]['unit'] = $was;
             }
             $data['lines'][$line]['new_unit'] = $unit;
@@ -417,7 +435,8 @@ class BillReader
                 'unit_cost' => $line['unit_price'],
                 'purchase_unit_id' => $pack,
                 // The bill's unit: with no pack by that name, kg on an item counted in g converts where the order is made.
-                'unit' => $line['unit'] !== '' ? $line['unit'] : null,
+                // Left out when it is only another spelling of the item's own unit ("btl" for bottle).
+                'unit' => $line['unit'] !== '' && $this->how($line)[1] !== 'own' ? $line['unit'] : null,
                 'brand' => ($line['brand'] ?? '') !== '' ? $line['brand'] : null,
                 // What the bill called it, so the wording is remembered for the next bill.
                 'bill_name' => $line['name'] !== '' ? $line['name'] : null,
@@ -458,7 +477,7 @@ class BillReader
     private function how(array $line): array
     {
         $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? $line['new_unit'] ?? '')));
-        if ($line['unit'] === '' || $line['unit'] === $own) {
+        if ($line['unit'] === '' || self::unitWord($line['unit']) === self::unitWord($own)) {
             return [1.0, 'own'];
         }
         if (!empty($line['item'])) {

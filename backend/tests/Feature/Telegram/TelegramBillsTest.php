@@ -505,4 +505,28 @@ class TelegramBillsTest extends TestCase
         $this->assertEquals(3000, $item->fresh()->current_stock);
         $this->assertEquals(95, (float) Purchase::firstOrFail()->total);
     }
+
+    /** Owner, 2026-11-30: "This bottom part (g, kg ....) is for item 1 or 2?", and "btl" was not taken as a bottle. */
+    public function test_the_unit_buttons_say_which_item_they_are_for_and_btl_is_a_bottle(): void
+    {
+        $this->reader($this->answer([
+            ['name' => 'WHEAT FLOUR 1KG', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 5, 'unit' => '', 'pack_size' => 0, 'unit_price' => 22, 'amount' => 110, 'gst' => false, 'unsure' => false],
+            ['name' => 'SYNTHETIC VINEGAR YAKIN (6X3 KG)', 'item_id' => 0, 'new_name' => 'Synthetic Vinegar', 'new_unit' => 'bottle', 'quantity' => 1, 'unit' => 'BTL', 'pack_size' => 0,
+                'inner_per_unit' => 1, 'each_size' => 3, 'each_unit' => 'kg', 'unit_price' => 95, 'amount' => 95, 'gst' => true, 'unsure' => false],
+        ], ['total' => 205]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->sent('5550001');
+        $card = end($card);
+        $this->assertStringContainsString('The buttons below are for item 2, Synthetic Vinegar.', $card['text']);
+        $this->assertStringNotContainsString('is not known yet', $card['text']);
+        $this->assertSame('2: bottle', collect($card['reply_markup']['inline_keyboard'])->flatten(1)->firstWhere('callback_data', 'pbu:' . $bill->id . '.1.bottle')['text']);
+
+        $this->press('pbu:' . $bill->id . '.1.bottle');
+        $this->press('pba:' . $bill->id);
+        $item = InventoryItem::where('name', 'Synthetic Vinegar')->firstOrFail();
+        $this->assertEquals(1, $item->fresh()->current_stock);
+        $this->assertSame(0, $item->purchaseUnits()->count());
+    }
 }
