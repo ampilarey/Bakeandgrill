@@ -149,6 +149,17 @@ describe('PurchasingPage', () => {
     expect(backdate.value).toBe('30');
   });
 
+  // Owner, 2026-12-02: "Remove 90 days limit". No limit unless switched on.
+  it('has no backdate limit until it is switched on', async () => {
+    granted = ['settings.update'];
+    getPurchasingSettings.mockResolvedValueOnce({ settings: { ...settings, backdate_max_days: null } });
+    renderAt('/purchasing/settings');
+
+    await screen.findByTestId('purchasing-settings');
+    expect(screen.getByText('Limit how far back a purchase may be dated')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Backdate window (days)')).toBeNull();
+  });
+
   it('a viewer without settings.update sees the switches but cannot change them', async () => {
     granted = ['purchase_requests.view_all'];
     renderAt('/purchasing/settings');

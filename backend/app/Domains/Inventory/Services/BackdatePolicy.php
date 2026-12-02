@@ -19,30 +19,40 @@ use App\Models\SiteSetting;
  *
  * One window governs both, so the two doors cannot disagree about what counts
  * as a plausible date.
+ *
+ * No limit unless the owner sets one (owner, 2026-12-02: "Remove 90 days limit", of a
+ * year-old bill the staff bot refused). The 90 days this started with are gone: an old
+ * bill is a real thing to enter, and the card and the form show its date to be checked.
+ * A purchase is still never dated forward.
  */
 final class BackdatePolicy
 {
-    public const DEFAULT_MAX_DAYS = 90;
+    /** No limit, until Purchasing → Settings sets one. */
+    public const DEFAULT_MAX_DAYS = null;
+
+    /** A date this many days back is pointed out to be checked, most often a year read wrong. */
+    public const OLD_AFTER_DAYS = 60;
 
     public const SETTING_KEY = 'purchase_backdate_max_days';
 
-    /** How many days back a purchase may be dated. 0 means today only. */
-    public static function maxDays(): int
+    /** How many days back a purchase may be dated: null is no limit, 0 today only. */
+    public static function maxDays(): ?int
     {
-        $raw = SiteSetting::get(self::SETTING_KEY, (string) self::DEFAULT_MAX_DAYS);
-        $days = (int) $raw;
-
-        if ($days < 0 || $days > 3650) {
+        $raw = SiteSetting::get(self::SETTING_KEY, '');
+        if ($raw === null || trim((string) $raw) === '' || !is_numeric($raw)) {
             return self::DEFAULT_MAX_DAYS;
         }
+        $days = (int) $raw;
 
-        return $days;
+        return $days < 0 || $days > 3650 ? self::DEFAULT_MAX_DAYS : $days;
     }
 
-    /** The oldest date that may be entered, as YYYY-MM-DD. */
-    public static function earliestDate(): string
+    /** The oldest date that may be entered, as YYYY-MM-DD, or null when there is no limit. */
+    public static function earliestDate(): ?string
     {
-        return now()->subDays(self::maxDays())->toDateString();
+        $days = self::maxDays();
+
+        return $days === null ? null : now()->subDays($days)->toDateString();
     }
 
     /**
@@ -56,12 +66,14 @@ final class BackdatePolicy
      */
     public static function rules(bool $required = true): array
     {
-        return [
+        $earliest = self::earliestDate();
+
+        return array_values(array_filter([
             $required ? 'required' : 'nullable',
             'date',
-            'after_or_equal:' . self::earliestDate(),
+            $earliest !== null ? 'after_or_equal:' . $earliest : null,
             'before_or_equal:' . now()->toDateString(),
-        ];
+        ]));
     }
 
     /** Wording the admin and POS both show when the date is refused. */

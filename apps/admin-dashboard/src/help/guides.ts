@@ -1109,6 +1109,7 @@ export const GUIDES: Guide[] = [
       'Adding a new product needs the permission to manage inventory. Without it, a bill with a new product goes to Admin.',
       'Remove takes the bill off the list. Nothing is entered from it.',
       'Only someone who may enter purchases can send bills or approve them.',
+      'An old bill is taken: there is no limit on how far back a purchase is dated. A date more than two months back is marked on the card so you can check the year. To set a limit, use Purchasing → Settings → 3 · Buying → Limit how far back a purchase may be dated.',
       'The same photo is not taken twice. A second photo of a bill already entered, or already waiting, comes back with This may already be entered and no Approve: tap Remove, or It is a different bill if it really is another one.',
       'It needs a key for reading bills: see Set up the API keys.',
       'A bill approved here is received at once. One checked in Admin is saved as a draft to receive, as any manual order is.',

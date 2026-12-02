@@ -1415,7 +1415,12 @@ purchase of the same day whose line amounts are the same whatever their order (`
 bill with no number), or an earlier copy still waiting on the list (`waiting`); `review()` puts it in `same_bill`, which
 is no longer `blocking`: the card says which order it resembles and offers Remove or It is a different bill (`pbd`,
 `data.different_ok`) before any other question, and the Admin banner says the same (`billSeenText()`). It is never
-decided for the person, since two real bills can look alike. A new thing to check on a bill is a list in `review()`
+decided for the person, since two real bills can look alike. **No limit on how old a purchase may be** (owner, 2026-12-02: "Remove 90 days limit", of a year-old bill the
+bot refused at Approve): `BackdatePolicy::maxDays()` is null unless Purchasing → Settings → 3 · Buying → Limit how far
+back a purchase may be dated is switched on (`backdate_max_days` null or a number; a migration cleared the stored
+window), `rules()` then carries no `after_or_equal`, and a future date is still refused. Since nothing stops a year read
+wrong any more, the card marks a date more than `OLD_AFTER_DAYS` (60) back and points to Fix something → The date.
+Never bring a default window back. A new thing to check on a bill is a list in `review()`
 that `ready()` holds empty; a new fix is a case in `BillFix::one()` and a line in `HELP`; never a second converter
 beside `MetricUnits`. `TelegramBillsTest`, `BillReaderSettingsTest`, `ReadBills.test.tsx`, `BillReaderCard.test.tsx`.
 

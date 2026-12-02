@@ -58,7 +58,8 @@ class PurchasingSettingsTest extends TestCase
         // the same on the new screen as it behaves.
         $this->assertFalse($s['auto_request_on_low_stock']);
         $this->assertTrue($s['show_price_hints']);
-        $this->assertSame(BackdatePolicy::DEFAULT_MAX_DAYS, $s['backdate_max_days']);
+        // No limit on how far back a purchase is dated, until one is set (owner, 2026-12-02).
+        $this->assertNull($s['backdate_max_days']);
         $this->assertEquals(15, $s['restock_high_waste_pct']);
         // Seeded categories already exist; the one created here must be among them.
         $this->assertContains('Supplies', array_column($s['expense_categories'], 'name'));
@@ -139,6 +140,11 @@ class PurchasingSettingsTest extends TestCase
 
         $this->patchJson('/api/purchasing/settings', ['backdate_max_days' => 30])->assertOk();
         $this->assertSame(30, BackdatePolicy::maxDays());
+        $this->assertContains('after_or_equal:' . now()->subDays(30)->toDateString(), BackdatePolicy::rules());
+        // Cleared again: any past date goes, a future one never does.
+        $this->patchJson('/api/purchasing/settings', ['backdate_max_days' => null])->assertOk()->assertJsonPath('settings.backdate_max_days', null);
+        $this->assertNull(BackdatePolicy::maxDays());
+        $this->assertSame(['required', 'date', 'before_or_equal:' . now()->toDateString()], BackdatePolicy::rules());
     }
 
     public function test_a_cashier_cannot_see_or_change_them(): void

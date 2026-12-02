@@ -661,4 +661,20 @@ class TelegramBillsTest extends TestCase
         $this->photo();
         $this->assertStringNotContainsString('This may', $this->lastText('5550001'));
     }
+
+    /** Owner, 2026-12-02: "Remove 90 days limit", of a bill from the year before that the bot refused. */
+    public function test_a_year_old_bill_is_approved_with_its_date_pointed_out(): void
+    {
+        $old = now()->subDays(380)->toDateString();
+        $this->reader($this->answer([], ['date' => $old]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+        $this->assertStringContainsString('⚠ This date is 1 year back.', $this->lastText('5550001'));
+
+        $this->press('pba:' . $bill->id);
+
+        $purchase = Purchase::firstOrFail();
+        $this->assertSame($old, \Carbon\Carbon::parse($purchase->purchase_date)->toDateString());
+        $this->assertEquals(5, $this->flour->fresh()->current_stock);
+    }
 }

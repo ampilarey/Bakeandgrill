@@ -60,7 +60,8 @@ class PurchasingSettingsController extends Controller
             'auto_approve_under_mvr' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
             // Buying
             'show_price_hints' => ['sometimes', 'boolean'],
-            'backdate_max_days' => ['sometimes', 'integer', 'min:0', 'max:3650'],
+            // null is no limit.
+            'backdate_max_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:3650'],
             // Receiving
             'stock_variance_reason_mvr' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
             // Costing
@@ -90,7 +91,7 @@ class PurchasingSettingsController extends Controller
             SiteSetting::set(PurchaseRequestPriceHintService::SHOW_HINTS_SETTING, $bool('show_price_hints'));
         }
         if (array_key_exists('backdate_max_days', $data)) {
-            SiteSetting::set(BackdatePolicy::SETTING_KEY, (string) (int) $data['backdate_max_days']);
+            SiteSetting::set(BackdatePolicy::SETTING_KEY, $data['backdate_max_days'] === null ? '' : (string) (int) $data['backdate_max_days']);
         }
         if (array_key_exists('stock_variance_reason_mvr', $data)) {
             $v = $data['stock_variance_reason_mvr'];

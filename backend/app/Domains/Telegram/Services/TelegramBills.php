@@ -166,6 +166,10 @@ class TelegramBills
             '<b>Bought from:</b> ' . ($data['shop'] !== '' ? $e($data['shop']) : '⚠ not read'),
             '<b>Purchase date:</b> ' . ($date !== null ? \Carbon\Carbon::parse($date)->format('D j M Y') : '⚠ not read'),
         ];
+        // No limit on how old a bill may be, so an old date is said out loud: most often it is a year read wrong.
+        if ($date !== null && \Carbon\Carbon::parse($date)->lt(now()->subDays(\App\Domains\Inventory\Services\BackdatePolicy::OLD_AFTER_DAYS))) {
+            $lines[] = '⚠ This date is ' . \Carbon\Carbon::parse($date)->diffForHumans(now(), ['syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE, 'parts' => 1]) . ' back. If the year or month was read wrong, tap Fix something, then The date.';
+        }
         if ($data['bill_no'] !== '') {
             $lines[] = '<b>Bill no.:</b> ' . $e($data['bill_no']);
         }

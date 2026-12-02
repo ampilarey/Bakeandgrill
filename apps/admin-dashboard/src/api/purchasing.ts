@@ -17,7 +17,8 @@ export interface PurchasingSettings {
   auto_approve_under_mvr: number;
   // Buying
   show_price_hints: boolean;
-  backdate_max_days: number;
+  /** How many days back a purchase may be dated; null is no limit. */
+  backdate_max_days: number | null;
   // Receiving
   stock_variance_reason_mvr: number;
   // Costing

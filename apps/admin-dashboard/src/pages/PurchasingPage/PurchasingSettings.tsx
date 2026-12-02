@@ -200,7 +200,7 @@ export function PurchasingSettings({ canEdit }: { canEdit: boolean }) {
 
       <Section
         title="3 · Buying"
-        lead="What the person doing the shopping sees, and how far back a purchase may be dated."
+        lead="What the person doing the shopping sees, and whether an old date is refused."
       >
         <Row
           label="Show price hints to buyers"
@@ -208,21 +208,35 @@ export function PurchasingSettings({ canEdit }: { canEdit: boolean }) {
           control={toggle('show_price_hints')}
         />
         <Row
-          label="Purchases may be backdated up to"
-          help="How many days in the past a purchase may be entered under. Backdating files the stock and the cost under the day it actually arrived. 0 allows today only. Forward-dating is never allowed."
+          label="Limit how far back a purchase may be dated"
+          help="Off, a purchase takes any past date, such as an old bill found later. On, a date further back than the days below is refused. A date in the future is never allowed."
           control={(
-            <NumberField
-              ariaLabel="Backdate window (days)"
-              value={s.backdate_max_days}
-              unit="days"
-              min={0}
-              max={3650}
-              step={1}
+            <Toggle
+              checked={s.backdate_max_days !== null}
               disabled={off}
-              onCommit={(n) => void save({ backdate_max_days: n })}
+              onChange={(checked) => void save({ backdate_max_days: checked ? 90 : null })}
+              label={s.backdate_max_days !== null ? 'On' : 'Off'}
             />
           )}
         />
+        {s.backdate_max_days !== null && (
+          <Row
+            label="Purchases may be backdated up to"
+            help="How many days in the past a purchase may be entered under. 0 allows today only."
+            control={(
+              <NumberField
+                ariaLabel="Backdate window (days)"
+                value={s.backdate_max_days}
+                unit="days"
+                min={0}
+                max={3650}
+                step={1}
+                disabled={off}
+                onCommit={(n) => void save({ backdate_max_days: n })}
+              />
+            )}
+          />
+        )}
       </Section>
 
       <Section

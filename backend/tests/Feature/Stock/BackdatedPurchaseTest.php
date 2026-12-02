@@ -178,12 +178,16 @@ class BackdatedPurchaseTest extends TestCase
         $this->assertSame(0, Purchase::count());
     }
 
-    public function test_a_purchase_older_than_the_window_is_refused(): void
+    /** Owner, 2026-12-02: "Remove 90 days limit", of a year-old bill. */
+    public function test_an_old_purchase_is_taken_unless_the_owner_set_a_window(): void
     {
         Sanctum::actingAs($this->owner, ['staff']);
 
-        $tooOld = now()->subDays(BackdatePolicy::DEFAULT_MAX_DAYS + 5)->toDateString();
-        $this->postJson('/api/purchases', $this->payload($tooOld))
+        $this->postJson('/api/purchases', $this->payload(now()->subDays(400)->toDateString()))->assertCreated();
+
+        \App\Models\SiteSetting::set(BackdatePolicy::SETTING_KEY, '30');
+        \App\Models\SiteSetting::bust();
+        $this->postJson('/api/purchases', $this->payload(now()->subDays(35)->toDateString()))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['purchase_date']);
     }
