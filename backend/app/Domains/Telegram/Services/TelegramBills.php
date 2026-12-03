@@ -110,7 +110,7 @@ class TelegramBills
         DeferAfterResponse::run(static function () use ($id): void {
             $bill = PurchaseBill::find($id);
             if ($bill !== null) {
-                @set_time_limit(180);
+                \App\Support\TimeLimit::allow(180);
                 app(BillReader::class)->read($bill);
             }
         }, 'telegram bill read', always: true);

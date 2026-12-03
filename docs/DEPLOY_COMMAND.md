@@ -203,7 +203,7 @@ Three deliberate details, each of which was a real failure:
 `/opt/cpanel/ea-php84/root/usr/bin/php`, which no longer exists after a cPanel
 PHP update — so every invocation failed. `/usr/local/bin/php` is not safe
 either: it reports 8.4 interactively but resolves to **ea-php81** without a
-TTY, which is below the `^8.2` this project requires and is past end of life.
+TTY, which is far below the `^8.4` this project requires and is past end of life.
 `/opt/alt/php84/usr/bin/php` is the binary Laravel's own scheduler picks for
 sub-processes.
 

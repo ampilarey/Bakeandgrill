@@ -304,7 +304,7 @@ class AiController extends Controller
             'image/webp' => 'image/webp',
             default => 'image/jpeg',
         };
-        @set_time_limit(170);
+        \App\Support\TimeLimit::allow(170);
 
         return $this->run('auto_menu', fn () => ['plan' => $this->tasks->readMenuPlan($bytes, $mime)]);
     }
@@ -363,7 +363,7 @@ class AiController extends Controller
         if (!isset($this->myKinds($request)[$data['kind']])) {
             abort(403, 'Your account cannot ask for these suggestions.');
         }
-        @set_time_limit(170);
+        \App\Support\TimeLimit::allow(170);
         try {
             $made = $suggestions->look($data['kind']);
 
@@ -414,7 +414,7 @@ class AiController extends Controller
     /** @param Closure(): array<string, mixed> $job */
     private function run(string $feature, Closure $job): JsonResponse
     {
-        @set_time_limit(150);
+        \App\Support\TimeLimit::allow(150);
         try {
             $this->features->mustBeOn($feature);
 

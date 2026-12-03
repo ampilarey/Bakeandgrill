@@ -70,7 +70,7 @@ class PurchaseBillController extends Controller
     public function read(int $id): JsonResponse
     {
         $bill = PurchaseBill::query()->whereIn('status', PurchaseBill::WAITING)->findOrFail($id);
-        @set_time_limit(180);
+        \App\Support\TimeLimit::allow(180);
 
         return response()->json(['bill' => $this->reader()->present($this->reader()->read($bill))]);
     }

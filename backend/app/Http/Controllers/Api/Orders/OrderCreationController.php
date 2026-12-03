@@ -280,7 +280,10 @@ class OrderCreationController extends Controller
         // A customer's unread "Message us" lines, for the till's badge (feature 9).
         $unread = \App\Http\Controllers\Api\OrderMessageController::unreadFor(collect($orders->items())->pluck('id')->map(fn ($id) => (int) $id)->all());
 
-        $orders->through(function (Order $order) use ($slim, $unread) {
+        // Read once for the page, not once a ticket (the till asks for this list every few seconds).
+        $payFirstOn = \App\Domains\Orders\Support\PayFirst::enabled();
+
+        $orders->through(function (Order $order) use ($slim, $unread, $payFirstOn) {
             $data = $order->toArray();
             $data['customer_message'] = $unread[$order->id] ?? null;
             // Decided here rather than re-derived per screen. The POS used to
@@ -290,7 +293,7 @@ class OrderCreationController extends Controller
             $data['paid_online'] = (bool) ($order->paid_online ?? false);
             // Pay first (owner, 2026-11-29): a till pickup or delivery not paid for stays out of the
             // kitchen, and the till says so before the cashier taps Fire.
-            $data['pay_first'] = \App\Domains\Orders\Support\PayFirst::waiting($order);
+            $data['pay_first'] = \App\Domains\Orders\Support\PayFirst::waiting($order, $payFirstOn);
             if (isset($data['customer']) && is_array($data['customer'])) {
                 $data['customer']['no_show_count'] = (int) ($order->customer?->no_show_count ?? 0);
             }

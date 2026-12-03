@@ -2312,6 +2312,22 @@ before it is compared (`OrderStreamCursorTest`). The Orders page reloads once pe
 (800 ms) and keeps its list when a refresh fails. A new stream cursor is compared in the app's
 timezone too.
 
+## Audit fixes, 2026-12-03
+
+Owner: "Can u audit important areas" then "Fix all". **PHP 8.4 or newer**: `composer.json` said `^8.2` while the lock
+held packages that need 8.4.1, which is how the owner was told 8.2; it now says `^8.4`. Updating packages on a machine
+with an older PHP: `composer config platform.php 8.4.1`, update, unset it, `composer update --lock`, so nothing is
+resolved for the local PHP. **One order a bill**: `PurchaseController::createManual()` claims the bill
+(`Cache::lock('purchase-bill-used:{id}')`) and refuses one already used with a 422 on `bill_id`; the bill used to be
+marked only after its order was made, so two taps in one moment made two orders. **A list reads a switch once**:
+`PayFirst::waiting($order, $on)` takes the switch from the caller, since the till's open tickets list read it from the
+database once a ticket on every poll (`PollingQueryCountTest`); a new per-row flag on a polled list reads its setting
+before the loop. **More time for a slow call** is `App\Support\TimeLimit::allow()`, never a bare `set_time_limit()`:
+the limit is for the whole process, and one test that reached it stopped a single-process run of the suite part way.
+The bot's bill approval takes the GST rate from `GstSettingsService::defaultTaxRateBp()`. What the host must keep when
+the server changes is `docs/OWNER_CHECKLIST.md` § 7h. Left for after the server move: the JavaScript packages
+(`npm audit fix` rewrites about 160 versions across the four apps and needs every bundle rebuilt and tested).
+
 ## Queue worker vs synchronous SMS
 
 The queue worker (`php artisan queue:work redis`) is only needed for async listeners

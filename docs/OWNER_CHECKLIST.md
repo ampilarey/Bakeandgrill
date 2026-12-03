@@ -188,6 +188,29 @@ Claude cannot make pictures, so "Make photos for dishes with none" uses Google.
 If it says the model is not known, type the current model name under Assistant → Making
 pictures (Google renames these). Approve a made photo only if it looks like what you serve.
 
+## 7h. When the host upgrades or moves the server
+
+Ask the host before he starts, and check after (audit, 2026-12-03):
+
+1. **PHP 8.4 or newer** for the website and for the command line. The site does not start on anything lower.
+2. **The cron jobs name one PHP file**, `/opt/alt/php84/usr/bin/php`. If that file is gone after the upgrade the
+   website still opens but nothing scheduled runs: no bill reading, reminders, backups or videos, and the queue
+   workers do not come back. Ask "will this path still exist?"; if not, the three cron lines in
+   `docs/DEPLOY_COMMAND.md` need the new path.
+3. **PHP extensions**: GD, intl, mbstring, zip, curl, Redis, pcntl, posix, bcmath.
+4. **Redis** at `/home/bakeandgrill/.redis/redis.sock`.
+5. **Python with fontTools and brotli**, and **ffmpeg**, if they are there now.
+6. **Force HTTPS Redirect stays off** in cPanel (the fingerprint clock, § 7c).
+7. **Does the IP address change?** Then DNS or Cloudflare must follow, and the clock if it was set by IP.
+8. **Download the newest backup to your own computer first.**
+
+When he says it is done, run the deploy (it restarts the workers and tests an order), then the check:
+
+```bash
+cd /home/bakeandgrill/public_html && ./scripts/full-deploy.sh production
+cd backend && php artisan app:ready
+```
+
 ## 8. Optional
 
 - **Printed cards on the Matica 210** (or any card printer): Promotions → Printed cards. Install the

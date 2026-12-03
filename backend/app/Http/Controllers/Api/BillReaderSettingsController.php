@@ -79,7 +79,7 @@ class BillReaderSettingsController extends Controller
     public function test(Request $request, BillReaderSettings $settings, BillReader $reader): JsonResponse
     {
         $data = $request->validate(['provider' => ['required', Rule::in(array_keys(BillReaderSettings::PROVIDERS))]]);
-        @set_time_limit(180);
+        \App\Support\TimeLimit::allow(180);
         try {
             $read = $reader->trial($data['provider']);
         } catch (BillUnreadable $e) {

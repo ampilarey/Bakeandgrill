@@ -202,6 +202,16 @@ class PurchaseBillsTest extends TestCase
         $this->assertSame('INV-77', Purchase::findOrFail($purchase)->supplier_invoice_no);
         $this->getJson('/api/purchases/bills')->assertJsonCount(0, 'bills');
 
+        // The same bill sent a second time (Approve or Create PO tapped twice) makes no second order.
+        $this->postJson('/api/purchases', [
+            'supplier_name_text' => 'Agora',
+            'purchase_date' => now()->subDay()->toDateString(),
+            'bill_id' => $id,
+            'paid' => 'full', 'paid_method' => 'cash',
+            'items' => [['inventory_item_id' => $this->flour->id, 'name' => 'Flour', 'quantity' => 5, 'unit_cost' => 22, 'gst_rate_bp' => 0]],
+        ])->assertStatus(422)->assertJsonValidationErrors('bill_id');
+        $this->assertSame(1, Purchase::count());
+
         // The same bill number read again is pointed out.
         $again = $this->send('again.jpg')->json('bill.id');
         $this->postJson("/api/purchases/bills/{$again}/read")->assertJsonPath('bill.data.seen_before.purchase_id', $purchase);

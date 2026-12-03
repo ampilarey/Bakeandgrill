@@ -49,14 +49,19 @@ final class PayFirst
             && !self::paid($order);
     }
 
-    /** Covered, and not yet in the kitchen: this is the order the rule holds back. */
-    public static function waiting(Order $order): bool
+    /**
+     * Covered, and not yet in the kitchen: this is the order the rule holds back.
+     *
+     * A list hands over `$on` (the switch, read once): the till asks for its open tickets every
+     * few seconds, and the switch was read from the database again for every ticket on the page.
+     */
+    public static function waiting(Order $order, ?bool $on = null): bool
     {
-        return self::enabled()
-            && self::covers($order)
+        return self::covers($order)
             && $order->fired_at === null
             && $order->kitchen_started_at === null
-            && !in_array((string) $order->status, ['in_progress', 'ready', 'cancelled'], true);
+            && !in_array((string) $order->status, ['in_progress', 'ready', 'cancelled'], true)
+            && ($on ?? self::enabled());
     }
 
     public static function mayOverride(?User $user): bool

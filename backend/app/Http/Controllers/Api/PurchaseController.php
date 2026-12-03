@@ -106,6 +106,29 @@ class PurchaseController extends Controller
         unset($validated['paid'], $validated['paid_amount'], $validated['paid_method']);
         $billId = $validated['bill_id'] ?? null;
         unset($validated['bill_id']);
+        // One order a bill (audit, 2026-12-03): the bill was marked used only after its order was
+        // made, so Approve tapped twice in the same moment made two orders and put the stock in
+        // twice. The bill is claimed first, and a bill already used is refused in words.
+        $billLock = null;
+        if ($billId !== null) {
+            $billLock = \Illuminate\Support\Facades\Cache::lock('purchase-bill-used:' . $billId, 120);
+            if (!$billLock->get() || !\App\Models\PurchaseBill::query()->whereIn('status', \App\Models\PurchaseBill::WAITING)->whereKey($billId)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bill_id' => 'This bill has already been made into a purchase order.']);
+            }
+        }
+        try {
+            return $this->createManualClaimed($validated, $request, $billId, $paid);
+        } finally {
+            $billLock?->release();
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $validated
+     * @param array<string, mixed> $paid
+     */
+    private function createManualClaimed(array $validated, Request $request, ?int $billId, array $paid): Purchase
+    {
         // What the bill called each line, kept apart from the order itself.
         $billLines = [];
         foreach ($validated['items'] as $i => $item) {

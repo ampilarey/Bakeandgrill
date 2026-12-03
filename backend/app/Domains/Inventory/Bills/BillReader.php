@@ -459,6 +459,7 @@ class BillReader
     public function purchasePayload(PurchaseBill $bill, bool $paid): array
     {
         $data = $this->present($bill)['data'];
+        $gstBp = app(\App\Domains\Gst\Services\GstSettingsService::class)->defaultTaxRateBp();
         $items = [];
         foreach ($data['lines'] as $line) {
             $pack = $line['unit'] !== '' ? $this->packFor($line) : null;
@@ -474,7 +475,8 @@ class BillReader
                 'brand' => ($line['brand'] ?? '') !== '' ? $line['brand'] : null,
                 // What the bill called it, so the wording is remembered for the next bill.
                 'bill_name' => $line['name'] !== '' ? $line['name'] : null,
-                'gst_rate_bp' => $line['gst'] ? 800 : 0,
+                // The stored GST rate, not a figure typed here: a change of rate is followed.
+                'gst_rate_bp' => $line['gst'] ? $gstBp : 0,
             ], fn ($v) => $v !== null);
         }
 
