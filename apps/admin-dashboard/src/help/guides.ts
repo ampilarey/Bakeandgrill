@@ -1094,7 +1094,8 @@ export const GUIDES: Guide[] = [
       'The purchase order is made as received, so the stock goes in, and the bill is kept as its receipt.',
     ],
     notes: [
-      'A product that is not in your inventory yet: the bot asks what you count it in (g, kg, ml, l, piece, packet). The message and each button say which item they are for, such as 2: bottle. Tap one. It is added when you approve, and the button reads Add and approve.',
+      'Products that are not in your inventory yet: the bot lists them with the unit and pack it read off the bill, such as Bitter Lemon 330 ml: can (1 case = 24 can). If that is right, tap Yes, that is right, once for all of them. To choose a unit yourself, tap Let me pick the units: the message and each button then say which item they are for, such as 2: bottle. New items are added when you approve, and the button reads Add and approve.',
+      'A case of cans, bottles or packets is not asked about: one 330 ml can is one can. For an item you count in pieces the bot still asks how many are in one pack, with a button for when it is 1.',
       'If the new product is really one you already have under another name, tap Fix something, the item, then It is another item, and type its name.',
       'The bot asks its questions one item at a time, in the order on the card.',
       'Weights and volumes are turned into the item\'s own unit by themselves: kg into g, litres into ml. Nothing to set up.',

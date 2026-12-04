@@ -278,6 +278,26 @@ class TelegramBills
         // A new product's own unit is the person's to say, one at a time (owner, 2026-11-30).
         // One item at a time, in the card's order (owner, 2026-11-30): item 1's question before item 2's.
         $unitFirst = $review['ask_units'] !== [] && ($review['ask_packs'] === [] || $review['ask_units'][0] < $review['ask_packs'][0]);
+        // The bill said what each new item is: one yes for all of them, not a question an item (owner, 2026-12-04).
+        $suggested = array_values(array_filter($review['ask_units'], fn (int $i) => trim((string) $data['lines'][$i]['new_unit']) !== ''));
+        if ($unitFirst && $suggested !== [] && empty($data['units_by_hand'])) {
+            $lines[] = '';
+            $lines[] = '👇 <b>' . (count($suggested) === 1 ? '1 item is new' : count($suggested) . ' items are new') . '.</b> From the bill, ' . (count($suggested) === 1 ? 'it' : 'they') . ' will be counted on the shelf like this:';
+            foreach ($suggested as $i) {
+                $line = $data['lines'][$i];
+                $in = $reader->unitsIn($line);
+                $lines[] = '• ' . ($i + 1) . '. ' . TelegramText::e($line['new_name']) . ': <b>' . TelegramText::e($line['new_unit']) . '</b>'
+                    . ($in !== null && $in != 1.0 && $line['unit'] !== '' ? ' (1 ' . TelegramText::e($line['unit']) . ' = ' . $qty($in) . ' ' . TelegramText::e($line['new_unit']) . ')' : '');
+            }
+            $lines[] = 'Every later bill for them is turned into these units. If you already have one under another name, tap Fix something, then that item, then It is another item.';
+
+            return [implode("\n", $lines), [
+                [['text' => '✓ Yes, that is right', 'callback_data' => 'pby:' . $bill->id]],
+                [['text' => 'Let me pick the units', 'callback_data' => 'pbw:' . $bill->id]],
+                [$fix],
+                [$open, $remove],
+            ]];
+        }
         if ($unitFirst) {
             $i = $review['ask_units'][0];
             $line = $data['lines'][$i];
@@ -317,6 +337,10 @@ class TelegramBills
             // By weight on the bill, by volume on the shelf: a kilo of a liquid is about a litre, offered as one tap.
             $guess = $reader->liquidGuess($line);
             $rows = [];
+            // Often one inner pack is one of them (a 200 ml carton is one piece): a tap, never assumed.
+            if ($guess === null && $reader->asksInner($line)) {
+                $rows[] = [['text' => 'One ' . $one . ' is 1 ' . $unitOf($line), 'callback_data' => 'pbo:' . $bill->id . '.' . $i]];
+            }
             if ($guess !== null) {
                 $lines[] = 'For a liquid like water, vinegar or juice, ' . $qty((float) $line['each_size']) . ' ' . TelegramText::e($line['each_unit']) . ' is about ' . $qty($guess) . ' ' . TelegramText::e($unitOf($line)) . '.';
                 $rows[] = [['text' => 'It is ' . $qty($guess) . ' ' . $unitOf($line), 'callback_data' => 'pbv:' . $bill->id . '.' . $i]];
@@ -324,7 +348,7 @@ class TelegramBills
 
             return [implode("\n", $lines), [
                 ...$rows,
-                [['text' => ($guess !== null ? 'Another number' : 'Say how many in one ' . $one), 'callback_data' => 'pbs:' . $bill->id . '.' . $i]],
+                [['text' => ($rows !== [] ? 'Another number' : 'Say how many in one ' . $one), 'callback_data' => 'pbs:' . $bill->id . '.' . $i]],
                 [$fix],
                 [$open, $remove],
             ]];
@@ -507,9 +531,20 @@ class TelegramBills
             return;
         }
 
-        if ($action === 'pbu' || $action === 'pbk' || $action === 'pbv' || $action === 'pbd') {
+        if (in_array($action, ['pbu', 'pbk', 'pbv', 'pbd', 'pby', 'pbw', 'pbo'], true)) {
             if ($action === 'pbd') {
                 $reader->differentBill($bill);
+            } elseif ($action === 'pby') {
+                $reader->acceptNewUnits($bill);
+            } elseif ($action === 'pbw') {
+                $reader->unitsByHand($bill);
+            } elseif ($action === 'pbo') {
+                if (!$reader->asksInner($reader->present($bill)['data']['lines'][$lineNo] ?? ['unit' => ''])) {
+                    $this->client->answerCallback($bot, $callbackId, 'That item is no longer waiting for this.', true);
+
+                    return;
+                }
+                $reader->setEachHolds($bill, $lineNo, 1.0);
             } elseif ($action === 'pbv') {
                 // The offered size (a kilo of a liquid as a litre), worked out again here, never taken from the button.
                 $guess = $reader->liquidGuess($reader->present($bill)['data']['lines'][$lineNo] ?? []);

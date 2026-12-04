@@ -400,7 +400,58 @@ class BillReader
                 ->first(fn ($p) => mb_strtolower(trim((string) $p->name)) === $name)?->base_units ?? 0);
         }
 
+        // A can of 330 ml is one can: nothing to ask, and a typed figure or a kept pack still wins.
+        if ($holds <= 0 && $this->oneEach($line, $own)) {
+            $holds = 1.0;
+        }
+
         return $holds > 0 ? $n * $holds : null;
+    }
+
+    /** Units that are the container itself: an inner pack sized by weight or volume is one of them. */
+    private const CONTAINERS = ['can', 'bottle', 'packet', 'jar', 'sachet', 'tub', 'pouch', 'cup', 'bag'];
+
+    /**
+     * The inner pack is one of the item's own unit (owner, 2026-12-04, of "Bitter Lemon 330ml x 24 can"
+     * for an item counted in cans: "Clearly it says 24 can"). True when the item is counted by its
+     * container and the bill sizes each one by weight or volume; an item counted in pieces is still
+     * asked, since a 340 g pack of sausages is ten.
+     */
+    public function oneEach(array $line, ?string $own = null): bool
+    {
+        $own ??= mb_strtolower(trim((string) ($line['item']['unit'] ?? $line['new_unit'] ?? '')));
+
+        return in_array(self::unitWord($own), self::CONTAINERS, true)
+            && ($line['inner_per_unit'] ?? 0) > 0 && ($line['each_size'] ?? 0) > 0
+            && MetricUnits::canon(self::unitWord((string) ($line['each_unit'] ?? ''))) !== null;
+    }
+
+    /**
+     * The new items the bill suggested a unit for are counted as suggested: one yes for all of them
+     * (owner, 2026-12-04: "If its clear why enter every thing but just can ask for confirmation").
+     */
+    public function acceptNewUnits(PurchaseBill $bill): int
+    {
+        $data = $bill->data;
+        $done = 0;
+        foreach ($data['lines'] ?? [] as $i => $line) {
+            if (empty($line['item_id']) && empty($line['unit_ok']) && trim((string) ($line['new_unit'] ?? '')) !== '' && trim((string) ($line['new_name'] ?? '')) !== '') {
+                $data['lines'][$i]['unit_ok'] = true;
+                $done++;
+            }
+        }
+        unset($data['units_by_hand']);
+        $bill->forceFill(['data' => $data])->save();
+
+        return $done;
+    }
+
+    /** The person wants to pick each new item's unit themselves. */
+    public function unitsByHand(PurchaseBill $bill): void
+    {
+        $data = $bill->data;
+        $data['units_by_hand'] = true;
+        $bill->forceFill(['data' => $data])->save();
     }
 
     /**

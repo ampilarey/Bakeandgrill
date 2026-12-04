@@ -201,15 +201,15 @@ class TelegramBillsTest extends TestCase
         $this->photo();
         $bill = PurchaseBill::firstOrFail();
 
-        // A new item is asked for its own unit first (owner, 2026-11-30), with the bill's guess said.
+        // A new item's unit is the bill's guess, said with its pack, and waits for one yes (owner, 2026-12-04).
         $card = $this->sent('5550001');
         $card = end($card);
-        $this->assertStringContainsString('What will you count it in on the shelf?', $card['text']);
-        $this->assertStringContainsString('The bill suggests piece.', $card['text']);
+        $this->assertStringContainsString('1 item is new', $card['text']);
+        $this->assertStringContainsString('1. Microwave container 525ml: <b>piece</b> (1 bundle = 50 piece)', $card['text']);
         $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
         $this->press('pba:' . $bill->id);
         $this->assertSame(0, Purchase::count());
-        $this->press('pbu:' . $bill->id . '.0.piece');
+        $this->press('pby:' . $bill->id);
         $card = $this->lastEdit();
         $this->assertStringContainsString('Approving also sets up', $card['text']);
         $this->assertStringContainsString('New item in your inventory: <b>Microwave container 525ml</b>, counted in piece', $card['text']);
@@ -531,8 +531,9 @@ class TelegramBillsTest extends TestCase
         $this->photo();
         $bill = PurchaseBill::firstOrFail();
 
-        $card = $this->sent('5550001');
-        $card = end($card);
+        // Picking by hand is still there behind the one yes.
+        $this->press('pbw:' . $bill->id);
+        $card = $this->lastEdit();
         $this->assertStringContainsString('The buttons below are for item 2, Synthetic Vinegar.', $card['text']);
         $this->assertStringNotContainsString('is not known yet', $card['text']);
         $this->assertSame('2: bottle', collect($card['reply_markup']['inline_keyboard'])->flatten(1)->firstWhere('callback_data', 'pbu:' . $bill->id . '.1.bottle')['text']);
@@ -676,5 +677,64 @@ class TelegramBillsTest extends TestCase
         $purchase = Purchase::firstOrFail();
         $this->assertSame($old, \Carbon\Carbon::parse($purchase->purchase_date)->toDateString());
         $this->assertEquals(5, $this->flour->fresh()->current_stock);
+    }
+
+    /** Owner, 2026-12-04, of "Bitter Lemon 330ml x 24 can": "Clearly it says 24 can… just can ask for confirmation". */
+    public function test_cases_of_cans_are_new_items_with_one_yes_and_no_question_about_the_can(): void
+    {
+        $can = fn (string $name, string $new, int $n, int $ml, float $price) => ['name' => $name, 'item_id' => 0, 'new_name' => $new, 'new_unit' => 'can', 'quantity' => 1, 'unit' => 'case', 'pack_size' => 0,
+            'inner_per_unit' => $n, 'each_size' => $ml, 'each_unit' => 'ml', 'unit_price' => $price, 'amount' => $price, 'gst' => true, 'unsure' => false];
+        $this->reader($this->answer([
+            $can('Bitter Lemon 330ml x 24 can', 'Bitter Lemon 330 ml', 24, 330, 300),
+            $can('Fanta Orange 185ml x 28 can', 'Fanta Orange 185 ml', 28, 185, 220),
+        ], ['total' => 520]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        // One question for both, with what the bill says about each.
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('2 items are new', $card);
+        $this->assertStringContainsString('1. Bitter Lemon 330 ml: <b>can</b> (1 case = 24 can)', $card);
+        $this->assertStringContainsString('2. Fanta Orange 185 ml: <b>can</b> (1 case = 28 can)', $card);
+        $this->assertStringNotContainsString('is not known yet', $card);
+
+        $this->press('pby:' . $bill->id);
+        $card = $this->lastEdit()['text'];
+        // Nothing asked about what a 330 ml pack holds: a can is a can.
+        $this->assertStringNotContainsString('how many can', $card);
+        $this->assertStringContainsString('Pack: 1 case = 24 can, so 24 can at MVR 12.50 each', $card);
+
+        $this->press('pba:' . $bill->id);
+        $this->assertSame(1, Purchase::count());
+        $lemon = InventoryItem::where('name', 'Bitter Lemon 330 ml')->firstOrFail();
+        $this->assertSame('can', $lemon->unit);
+        $this->assertEquals(24, $lemon->current_stock);
+        $this->assertEquals(24, $lemon->purchaseUnits()->where('name', 'Case')->value('base_units'));
+        // No made-up "330 ml pack" beside the case.
+        $this->assertSame(1, $lemon->purchaseUnits()->count());
+        $this->assertEquals(28, InventoryItem::where('name', 'Fanta Orange 185 ml')->firstOrFail()->current_stock);
+    }
+
+    public function test_the_units_can_still_be_picked_by_hand_and_a_piece_is_offered_as_one(): void
+    {
+        $this->reader($this->answer([
+            ['name' => 'Juice 200ml x 24', 'item_id' => 0, 'new_name' => 'Juice 200 ml', 'new_unit' => 'can', 'quantity' => 1, 'unit' => 'case', 'pack_size' => 0,
+                'inner_per_unit' => 24, 'each_size' => 200, 'each_unit' => 'ml', 'unit_price' => 240, 'amount' => 240, 'gst' => true, 'unsure' => false],
+        ], ['total' => 240]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+        $this->assertStringContainsString('1 item is new', $this->lastText('5550001'));
+
+        // Not a can for us: pick the unit, as before.
+        $this->press('pbw:' . $bill->id);
+        $this->assertStringContainsString('The buttons below are for item 1', $this->lastEdit()['text']);
+        $this->press('pbu:' . $bill->id . '.0.piece');
+        // A piece is not surely the pack itself, so it is asked, with one tap for "it is one".
+        $this->assertStringContainsString('how many piece are in one <b>200 ml pack</b>', $this->lastEdit()['text']);
+        $this->assertStringContainsString('One 200 ml pack is 1 piece', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbo:' . $bill->id . '.0');
+        $this->assertStringContainsString('Pack: 1 case = 24 piece', $this->lastEdit()['text']);
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(24, InventoryItem::where('name', 'Juice 200 ml')->firstOrFail()->current_stock);
     }
 }

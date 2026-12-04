@@ -1424,6 +1424,16 @@ Never bring a default window back. A new thing to check on a bill is a list in `
 that `ready()` holds empty; a new fix is a case in `BillFix::one()` and a line in `HELP`; never a second converter
 beside `MetricUnits`. `TelegramBillsTest`, `BillReaderSettingsTest`, `ReadBills.test.tsx`, `BillReaderCard.test.tsx`.
 
+**What the bill makes clear is confirmed, not asked** (owner, 2026-12-04, of nine cases of cans, "Bitter Lemon 330ml x 24
+can": "Clearly it says 24 can… If its clear why enter every thing but just can ask for confirmation"). An item counted by
+its container (`BillReader::CONTAINERS`: can, bottle, packet, jar…) whose bill sizes each one by weight or volume has an
+inner pack of one (`oneEach()`, the last step of `sized()`, after a typed figure and a kept pack), so a case of 24 cans is
+24 with no question and no made-up "330 ml pack"; an item counted in pieces is still asked (a 340 g pack of sausages is
+ten), with One 330 ml pack is 1 piece as a tap (`pbo`). New items whose unit the bill suggested are listed once with unit
+and pack and take one Yes, that is right for all (`pby`, `acceptNewUnits()`); Let me pick the units (`pbw`,
+`data.units_by_hand`) brings back the unit buttons item by item, which is also what an item with no suggested unit gets.
+Never ask the owner to type what the card already shows.
+
 ## What reads documents is its own pick
 
 Owner, 2026-11-27 ("I want to add Claude, Gemini, Tesseract switch option where OCR tool is used only. Because Claude and
