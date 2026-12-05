@@ -1450,6 +1450,12 @@ the reader said, and with Tesseract too (`BillReader::saysCharge()`, in `tidy()`
 Bags" alone is left to the reader. Never make an inventory item for a charge, and never drop the line: the order must come to what the bill says.
 `PurchaseChargeLinesTest`, `TelegramBillsTest`, `ReadBills.test.tsx`.
 
+**A bill that prints its amounts before GST adds up** (owner, 2026-12-05, of the same receipt: the bag's 3.70 with 0.30 GST
+in its own column, lines 647.19 against a total of 647.51, "The lines do not add up to the bill's total"). When the lines
+miss the total and the lines plus `gst_total` meet it (0.05 either way), `BillReader::gstIntoLines()`, the last step of
+`tidy()`'s lines, puts the GST into the lines marked GST (all of them when none is), by their share, and sets each one's
+price from its new amount; a gap that is not the GST is left for a person, and GST already inside is never added twice.
+
 **An item's other names** (owner, 2026-12-05, of "Kundi Big" on a bakery's receipt for bread crumbs: "some shops use local
 name or their own name… is it possible to add other names to each inventory item?"). It is the memory bills already taught
 (`bill_names`, kind item), now also typed ahead and shown: Inventory → the item's pencil → Other names (`ItemOtherNames.tsx`,

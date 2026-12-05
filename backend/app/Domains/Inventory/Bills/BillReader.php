@@ -891,6 +891,43 @@ class BillReader
      * @param array<string, mixed> $raw
      * @return array<string, mixed>
      */
+    /**
+     * A bill whose Amount column is before GST, with the GST in a column or a row of its own: the lines come to the
+     * total less the GST. The GST is put into the lines that carry it (all of them when none is marked), by their
+     * share, so each line is what was paid for it and the order comes to the bill's total.
+     *
+     * @param list<array<string, mixed>> $lines
+     * @return list<array<string, mixed>>
+     */
+    public static function gstIntoLines(array $lines, float $total, float $gst): array
+    {
+        $sum = round(array_sum(array_column($lines, 'amount')), 2);
+        if ($total <= 0 || $gst <= 0 || abs($total - $sum) <= 0.05 || abs($total - $sum - $gst) > 0.05) {
+            return $lines;
+        }
+        $taxed = array_keys(array_filter($lines, fn (array $line): bool => (bool) $line['gst'] && $line['amount'] > 0));
+        if ($taxed === []) {
+            $taxed = array_keys(array_filter($lines, fn (array $line): bool => $line['amount'] > 0));
+        }
+        $base = array_sum(array_map(fn (int $i): float => (float) $lines[$i]['amount'], $taxed));
+        if ($base <= 0) {
+            return $lines;
+        }
+        $left = $gst;
+        foreach ($taxed as $n => $i) {
+            // The last line takes what rounding left, so the whole GST is added and not a laari more.
+            $add = $n === count($taxed) - 1 ? round($left, 2) : round($gst * $lines[$i]['amount'] / $base, 2);
+            $left -= $add;
+            $lines[$i]['amount'] = round($lines[$i]['amount'] + $add, 2);
+            $lines[$i]['gst'] = true;
+            if ($lines[$i]['quantity'] > 0) {
+                $lines[$i]['unit_price'] = round($lines[$i]['amount'] / $lines[$i]['quantity'], 4);
+            }
+        }
+
+        return $lines;
+    }
+
     public function tidy(array $raw): array
     {
         $known = InventoryItem::query()->where('is_active', true)->pluck('id')->flip();
@@ -955,6 +992,8 @@ class BillReader
                 'charge' => ((bool) ($line['charge'] ?? false) || self::saysCharge($name)) && !$known->has($id),
             ];
         }
+
+        $lines = self::gstIntoLines($lines, round($num($raw['total'] ?? 0), 2), round($num($raw['gst_total'] ?? 0), 2));
 
         $date = $text($raw['date'] ?? '', 10);
         try {

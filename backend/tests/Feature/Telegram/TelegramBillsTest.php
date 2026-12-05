@@ -870,4 +870,34 @@ class TelegramBillsTest extends TestCase
         $this->press('pba:' . $bill->id);
         $this->assertEquals(114, (float) Purchase::firstOrFail()->total);
     }
+
+    public function test_a_bill_that_prints_amounts_before_gst_still_adds_up(): void
+    {
+        // The fish shop's receipt: Amount is before GST, the bag's 0.30 GST stands in its own column, and the
+        // receipt's own rounding leaves two laari over.
+        $this->reader($this->answer([
+            ['name' => 'WHEAT FLOUR 1KG', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 6.33, 'unit' => '', 'pack_size' => 0, 'unit_price' => 101.9494, 'amount' => 645.34, 'gst' => false, 'unsure' => false],
+            ['name' => 'Woven Fabric Bags - LARGE', 'item_id' => 0, 'new_name' => 'Woven fabric bag', 'new_unit' => 'piece', 'quantity' => 2, 'unit' => 'bag', 'pack_size' => 0, 'unit_price' => 1.85, 'amount' => 3.70, 'gst' => true, 'unsure' => false, 'charge' => true],
+        ], ['total' => 649.36, 'gst_total' => 0.30]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->lastText('5550001');
+        $this->assertStringNotContainsString('do not add up', $card);
+        $this->assertStringContainsString('2 × MVR 2.00 = <b>MVR 4.00</b>', $card);
+        $this->assertEquals(4.0, $bill->data['lines'][1]['amount']);
+        // The line with no GST on it is as the bill printed it.
+        $this->assertEquals(645.34, $bill->data['lines'][0]['amount']);
+
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(649.34, (float) Purchase::firstOrFail()->total);
+    }
+
+    public function test_gst_already_inside_the_lines_is_not_added_twice(): void
+    {
+        $lines = [['amount' => 108.0, 'quantity' => 1, 'unit_price' => 108.0, 'gst' => true]];
+        $this->assertSame($lines, \App\Domains\Inventory\Bills\BillReader::gstIntoLines($lines, 108.0, 8.0));
+        // Off by something that is not the GST: left for a person, never forced to fit.
+        $this->assertSame($lines, \App\Domains\Inventory\Bills\BillReader::gstIntoLines($lines, 120.0, 8.0));
+    }
 }
