@@ -179,7 +179,8 @@ class TelegramBills
             // A charge on the bill (a bag, delivery): in the total, never on the shelf.
             if (!empty($line['charge'])) {
                 $lines[] = '';
-                $lines[] = '<b>' . ($i + 1) . '. ' . $e($line['new_name'] !== '' ? $line['new_name'] : $line['name']) . '</b> · extra charge, not stock';
+                $lines[] = '<b>' . ($i + 1) . '. ' . $e($line['new_name'] !== '' ? $line['new_name'] : $line['name']) . '</b> · extra charge, not stock'
+                    . (!empty($line['unsure']) ? ' · ⚠ check this line' : '');
                 $lines[] = '   ' . ($line['quantity'] != 1.0 ? $qty($line['quantity']) . ' × ' . $money($line['unit_price']) . ' = ' : '') . '<b>' . $money($line['amount']) . '</b>'
                     . ($line['gst'] ? ' · 8% GST inside' : '');
                 $lines[] = '   Kept in the order total. Nothing goes into your inventory.';
@@ -432,6 +433,7 @@ class TelegramBills
         $b = fn (string $text, string $field): array => ['text' => $text, 'callback_data' => "pbm:{$id}.{$i}.{$field}"];
         if (!empty($line['charge'])) {
             return ['✏️ <b>' . ($i + 1) . '. ' . TelegramText::e((string) $line['new_name']) . '</b> is read as a charge, not stock: it stays in the total and nothing goes into your inventory. What is wrong? Tap it.', [
+                ...(!empty($line['unsure']) ? [[$b('✓ It is right as read', 'ok')]] : []),
                 [$b('It is stock: I keep it', 'stock')],
                 [$b('Price of one', 'price'), $b('Quantity', 'qty')],
                 [$b('🗑 Take this item off', 'remove'), ['text' => '‹ Back', 'callback_data' => "pbf:{$id}"]],

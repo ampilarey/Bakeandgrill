@@ -197,10 +197,12 @@ class BillReader
         if (!empty($data['seen_before']) && empty($data['different_ok'])) {
             $out['same_bill'][] = (string) $data['seen_before']['why'];
         }
-        $noItem = $unsure = 0;
+        $noItem = 0;
+        // Which lines, by their number on the card: "1 line was hard to read" left the person looking for it.
+        $unsure = [];
         foreach ($data['lines'] as $i => $line) {
             if (!empty($line['unsure'])) {
-                $unsure++;
+                $unsure[] = $i + 1;
             }
             // A charge is paid for and never stocked: no item, no unit, no pack to ask about.
             if (!empty($line['charge'])) {
@@ -233,8 +235,9 @@ class BillReader
         if ($noItem > 0) {
             $out['blocking'][] = $noItem === 1 ? '1 line is not in your inventory.' : "{$noItem} lines are not in your inventory.";
         }
-        if ($unsure > 0) {
-            $out['blocking'][] = $unsure === 1 ? '1 line was hard to read.' : "{$unsure} lines were hard to read.";
+        if ($unsure !== []) {
+            $out['blocking'][] = (count($unsure) === 1 ? 'Item ' . $unsure[0] . ' was' : 'Items ' . implode(', ', $unsure) . ' were')
+                . ' hard to read (marked ⚠). Tap Fix something, then the item: put it right, or tap It is right as read.';
         }
         if ($data['total'] > 0 && abs($data['total'] - $data['lines_total']) > 0.05) {
             $out['blocking'][] = 'The lines do not add up to the bill\'s total.';

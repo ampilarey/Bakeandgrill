@@ -184,7 +184,7 @@ class TelegramBillsTest extends TestCase
         $card = $this->sent('5550001');
         $card = end($card);
         $this->assertStringContainsString('Before this can be approved', $card['text']);
-        $this->assertStringContainsString('1 line was hard to read.', $card['text']);
+        $this->assertStringContainsString('Item 1 was hard to read (marked ⚠)', $card['text']);
         $this->assertStringContainsString('The lines do not add up to the bill', $card['text']);
         $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
 
@@ -847,5 +847,27 @@ class TelegramBillsTest extends TestCase
         $this->press('pbm:' . $second->id . '.0.item');
         $this->telegramText($this->theBot, '5550001', 'kundi')->assertOk();
         $this->assertStringContainsString('<b>1. Bread crumbs</b>', $this->lastText('5550001'));
+    }
+
+    /** Owner, 2026-12-06: "1 line was hard to read" with no line marked: it was the bag charge, which had no way to be said right. */
+    public function test_a_charge_that_was_hard_to_read_is_marked_and_can_be_said_right(): void
+    {
+        $this->reader($this->answer([
+            ['name' => 'WHEAT FLOUR 1KG', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 5, 'unit' => '', 'pack_size' => 0, 'unit_price' => 22, 'amount' => 110, 'gst' => false, 'unsure' => false],
+            ['name' => 'Woven Fabric Bag - SMALL', 'item_id' => 0, 'new_name' => 'Woven fabric bag', 'new_unit' => '', 'quantity' => 2, 'unit' => 'bag', 'pack_size' => 0, 'unit_price' => 2, 'amount' => 4, 'gst' => true, 'unsure' => true, 'charge' => true],
+        ], ['total' => 114]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('extra charge, not stock · ⚠ check this line', $card);
+        $this->assertStringContainsString('Item 2 was hard to read (marked ⚠)', $card);
+
+        $this->press('pbi:' . $bill->id . '.1');
+        $this->assertStringContainsString('It is right as read', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbm:' . $bill->id . '.1.ok');
+        $this->assertStringNotContainsString('hard to read', $this->lastText('5550001'));
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(114, (float) Purchase::firstOrFail()->total);
     }
 }
