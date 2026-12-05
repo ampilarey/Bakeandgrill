@@ -1445,7 +1445,9 @@ about it, the card says "extra charge, not stock", and Fix something → the ite
 stock: I keep it (`BillFix` `charge` / `stock`). The manual order form draws a charge as its own short row (What it is,
 Amount, GST inside; `ManualPoLine.charge`), offers A charge, not stock on a line with no item, It is stock on a charge,
 and + Add a charge (bag, delivery); the order's page shows the line under its words, and saving an order's lines again
-keeps it. Never make an inventory item for a charge, and never drop the line: the order must come to what the bill says.
+keeps it. A line whose own words say fee or charge beside bag, delivery, service, handling or packing is a charge whatever
+the reader said, and with Tesseract too (`BillReader::saysCharge()`, in `tidy()`; "Plastic Bag Fee 2/-"); "Woven Fabric
+Bags" alone is left to the reader. Never make an inventory item for a charge, and never drop the line: the order must come to what the bill says.
 `PurchaseChargeLinesTest`, `TelegramBillsTest`, `ReadBills.test.tsx`.
 
 ## What reads documents is its own pick

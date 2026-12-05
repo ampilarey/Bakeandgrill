@@ -797,4 +797,27 @@ class TelegramBillsTest extends TestCase
         $this->assertEquals(100, InventoryItem::where('name', 'Paper bags')->firstOrFail()->current_stock);
         $this->assertNull(InventoryItem::where('name', 'Delivery')->first());
     }
+
+    public function test_a_line_named_a_bag_fee_is_a_charge_even_when_the_reader_did_not_say_so(): void
+    {
+        // Owner, 2026-12-05: "Plastic Bag Fee 2/- 1 pcs 2.00" on a bakery's receipt.
+        $kundi = InventoryItem::create(['name' => 'Kundi Big', 'unit' => 'piece', 'is_active' => true]);
+        $this->reader($this->answer([
+            ['name' => 'Plastic Bag Fee 2/-', 'item_id' => 0, 'new_name' => 'Plastic bag fee', 'new_unit' => 'piece', 'quantity' => 1, 'unit' => 'pcs', 'pack_size' => 0, 'unit_price' => 2, 'amount' => 2, 'gst' => false, 'unsure' => false],
+            ['name' => 'Kundi Big', 'item_id' => $kundi->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 5, 'unit' => 'pcs', 'pack_size' => 0, 'unit_price' => 45, 'amount' => 225, 'gst' => false, 'unsure' => false],
+        ], ['shop' => 'Alcyon Bakery', 'total' => 227]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $this->assertStringContainsString('1. Plastic bag fee</b> · extra charge, not stock', $this->lastText('5550001'));
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(227, (float) Purchase::firstOrFail()->total);
+        $this->assertNull(InventoryItem::where('name', 'like', '%bag%')->first());
+        $this->assertEquals(5, $kundi->fresh()->current_stock);
+
+        $this->assertTrue(\App\Domains\Inventory\Bills\BillReader::saysCharge('Delivery charge'));
+        $this->assertTrue(\App\Domains\Inventory\Bills\BillReader::saysCharge('Service Charge 10%'));
+        $this->assertFalse(\App\Domains\Inventory\Bills\BillReader::saysCharge('Woven Fabric Bags - LARGE'));
+        $this->assertFalse(\App\Domains\Inventory\Bills\BillReader::saysCharge('Garbage bags 50pcs'));
+    }
 }

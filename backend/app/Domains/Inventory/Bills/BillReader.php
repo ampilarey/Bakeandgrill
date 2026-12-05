@@ -467,6 +467,16 @@ class BillReader
         }
     }
 
+    /**
+     * The line's own words say it is a charge ("Plastic Bag Fee 2/-", "Delivery charge", "Service charge"),
+     * whatever the reader made of it and whichever reader it was (owner, 2026-12-05, a second receipt).
+     * Only a fee or charge word beside what it is for: "Woven Fabric Bags" alone is left to the reader.
+     */
+    public static function saysCharge(string $name): bool
+    {
+        return (bool) preg_match('/\b(bags?|carry|delivery|service|handling|packing|packaging)\b.*\b(fees?|charges?)\b|\b(fees?|charges?)\b.*\b(bags?|delivery|service|handling|packing|packaging)\b/iu', $name);
+    }
+
     /** The person wants to pick each new item's unit themselves. */
     public function unitsByHand(PurchaseBill $bill): void
     {
@@ -936,7 +946,7 @@ class BillReader
                 'gst' => (bool) ($line['gst'] ?? false),
                 'unsure' => $unsure,
                 // Not goods: a bag charge, delivery, a service fee. Paid for, never stocked. An item we keep is never one.
-                'charge' => (bool) ($line['charge'] ?? false) && !$known->has($id),
+                'charge' => ((bool) ($line['charge'] ?? false) || self::saysCharge($name)) && !$known->has($id),
             ];
         }
 
