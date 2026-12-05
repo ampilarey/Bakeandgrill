@@ -48,6 +48,8 @@ class BillNames
         }
         DB::table(self::TABLE)->where('id', $row->id)->update([
             $column => $targetId,
+            // A name a person typed stays theirs while bills agree with it.
+            'source' => (int) $row->{$column} === $targetId ? ($row->source ?? 'learned') : 'learned',
             // The unit the person left on the line this time: a later answer replaces an earlier one.
             'unit' => $unit,
             // The same answer again is one more use; a new answer starts over.
@@ -78,6 +80,89 @@ class BillNames
                 $this->remember('item', $line['bill_name'], $line['inventory_item_id'], $unit !== '' ? mb_substr($unit, 0, 40) : null);
             }
         }
+    }
+
+    /**
+     * The other names of an inventory item (owner, 2026-12-05: "some shops use local name or their own
+     * name… is it possible to add other names to each inventory item?"): what bills have called it and
+     * what a person typed, in one list, since they are one memory.
+     *
+     * @return list<array{id: int, text: string, unit: ?string, uses: int, source: string}>
+     */
+    public function namesOf(int $itemId): array
+    {
+        return DB::table(self::TABLE)->where('kind', 'item')->where('inventory_item_id', $itemId)->orderBy('text')
+            ->get(['id', 'text', 'unit', 'uses', 'source'])
+            ->map(fn ($r) => ['id' => (int) $r->id, 'text' => (string) $r->text, 'unit' => $r->unit, 'uses' => (int) $r->uses, 'source' => (string) $r->source])->all();
+    }
+
+    /**
+     * A person gives an item another name. One name means one item: a name another item has is
+     * refused with that item's name, unless the person says to move it.
+     *
+     * @return array{ok: bool, message?: string, held_by?: array{id: int, name: string}}
+     */
+    public function add(InventoryItem $item, string $text, bool $move = false): array
+    {
+        $text = mb_substr(trim($text), 0, 255);
+        $key = self::key($text);
+        if ($key === '') {
+            return ['ok' => false, 'message' => 'Type the other name.'];
+        }
+        if ($key === self::key((string) $item->name)) {
+            return ['ok' => false, 'message' => 'That is this item\'s own name.'];
+        }
+        // Another item's own name is never an alias: the reader would not know which is meant.
+        $own = InventoryItem::query()->where('is_active', true)->whereKeyNot($item->id)->get(['id', 'name'])
+            ->first(fn (InventoryItem $other) => self::key((string) $other->name) === $key);
+        if ($own !== null) {
+            return ['ok' => false, 'message' => '"' . $text . '" is the name of another item, ' . $own->name . '.'];
+        }
+        $row = DB::table(self::TABLE)->where('kind', 'item')->where('key', $key)->first();
+        if ($row !== null && (int) $row->inventory_item_id !== (int) $item->id && $row->inventory_item_id !== null && !$move) {
+            $holder = InventoryItem::query()->find($row->inventory_item_id, ['id', 'name']);
+            if ($holder !== null) {
+                return ['ok' => false, 'message' => '"' . $text . '" is already another name of ' . $holder->name . '.', 'held_by' => ['id' => (int) $holder->id, 'name' => (string) $holder->name]];
+            }
+        }
+        if ($row === null) {
+            DB::table(self::TABLE)->insert([
+                'kind' => 'item', 'key' => $key, 'text' => $text, 'inventory_item_id' => $item->id,
+                'unit' => null, 'uses' => 0, 'source' => 'typed', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        } else {
+            $moved = (int) $row->inventory_item_id !== (int) $item->id;
+            DB::table(self::TABLE)->where('id', $row->id)->update([
+                'inventory_item_id' => $item->id, 'text' => $text, 'source' => 'typed',
+                // The unit and the count belonged to the item it used to mean.
+                'unit' => $moved ? null : $row->unit, 'uses' => $moved ? 0 : $row->uses, 'updated_at' => now(),
+            ]);
+        }
+
+        return ['ok' => true];
+    }
+
+    /** A name is taken off an item: the next bill with that wording is matched afresh. */
+    public function forget(int $itemId, int $nameId): bool
+    {
+        return DB::table(self::TABLE)->where('kind', 'item')->where('inventory_item_id', $itemId)->where('id', $nameId)->delete() > 0;
+    }
+
+    /**
+     * The items whose other names hold these words, for a search box: typing "kundi" finds Bread crumbs.
+     *
+     * @return list<int>
+     */
+    public function itemIdsLike(string $search): array
+    {
+        $key = self::key($search);
+        if ($key === '') {
+            return [];
+        }
+
+        return DB::table(self::TABLE)->where('kind', 'item')->whereNotNull('inventory_item_id')
+            ->where('key', 'like', '%' . str_replace(['%', '_'], ['\\%', '\\_'], $key) . '%')
+            ->limit(50)->pluck('inventory_item_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /** The supplier's name on file for what a bill calls the shop, if it has been seen. */

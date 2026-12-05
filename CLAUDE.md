@@ -1450,6 +1450,18 @@ the reader said, and with Tesseract too (`BillReader::saysCharge()`, in `tidy()`
 Bags" alone is left to the reader. Never make an inventory item for a charge, and never drop the line: the order must come to what the bill says.
 `PurchaseChargeLinesTest`, `TelegramBillsTest`, `ReadBills.test.tsx`.
 
+**An item's other names** (owner, 2026-12-05, of "Kundi Big" on a bakery's receipt for bread crumbs: "some shops use local
+name or their own name… is it possible to add other names to each inventory item?"). It is the memory bills already taught
+(`bill_names`, kind item), now also typed ahead and shown: Inventory → the item's pencil → Other names (`ItemOtherNames.tsx`,
+`GET` / `POST` / `DELETE /api/inventory/{id}/names`, `InventoryNamesController`, `inventory.view` to read and
+`inventory.manage` to change), each name a chip marked "from a bill" when learned (`bill_names.source`: typed | learned).
+`BillNames::add()` holds **one name to one item**: the item's own name and another item's own name are refused, a name
+another item has is refused with `held_by` and moved only on `move`. A typed name is matched in `tidy()` like a learned one
+(`itemFor()`), is shown to the reader in `hints()`, is what the card means by "On the bill: Kundi Big, another name of Bread
+crumbs" (`other_name` on a presented line), and is searched by the stock list's `search` and by the bot's It is another item
+(`itemIdsLike()`). Names are for every shop; a later answer on a bill still replaces an earlier one. Never keep a second list
+of aliases: a new place that looks an item up by words asks `BillNames`. `InventoryOtherNamesTest`, `ItemOtherNames.test.tsx`.
+
 ## What reads documents is its own pick
 
 Owner, 2026-11-27 ("I want to add Claude, Gemini, Tesseract switch option where OCR tool is used only. Because Claude and

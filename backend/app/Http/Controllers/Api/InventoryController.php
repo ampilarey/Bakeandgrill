@@ -65,9 +65,14 @@ class InventoryController extends Controller
         if ($request->filled('search')) {
             $request->validate(['search' => 'sometimes|string|max:100']);
             $search = substr((string) $request->query('search', ''), 0, 100);
-            $query->where(function ($q) use ($search) {
+            // Its other names too: typing "kundi" finds Bread crumbs (owner, 2026-12-05).
+            $byOtherName = app(\App\Domains\Inventory\Bills\BillNames::class)->itemIdsLike($search);
+            $query->where(function ($q) use ($search, $byOtherName) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%");
+                if ($byOtherName !== []) {
+                    $q->orWhereIn('id', $byOtherName);
+                }
             });
         }
 

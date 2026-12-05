@@ -230,3 +230,12 @@ Route::middleware(['auth:sanctum', 'permission:inventory.manage'])->prefix('fore
     Route::post('/restock/apply-preferred', [App\Http\Controllers\Api\ForecastController::class, 'applySuggestedPreferredSuppliers']);
     Route::post('/restock/generate-request', [App\Http\Controllers\Api\ForecastController::class, 'generateRestockRequest']);
 });
+
+// An inventory item's other names: what shops and bills call it (owner, 2026-12-05). At the end of the
+// file so no earlier line of the permission snapshot moves; the permissions are the stock screen's own.
+Route::middleware(['auth:sanctum', 'permission:inventory.view'])
+    ->get('/inventory/{itemId}/names', [App\Http\Controllers\Api\InventoryNamesController::class, 'index'])->whereNumber('itemId');
+Route::middleware(['auth:sanctum', 'permission:inventory.manage'])->group(function () {
+    Route::post('/inventory/{itemId}/names', [App\Http\Controllers\Api\InventoryNamesController::class, 'store'])->whereNumber('itemId');
+    Route::delete('/inventory/{itemId}/names/{id}', [App\Http\Controllers\Api\InventoryNamesController::class, 'destroy'])->whereNumber('itemId')->whereNumber('id');
+});

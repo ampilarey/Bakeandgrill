@@ -217,6 +217,16 @@ class BillFix
             return (int) ($exact ?? $rows->first())->id;
         }
         if ($rows->isEmpty()) {
+            // By one of its other names: "kundi" is Bread crumbs.
+            $ids = app(BillNames::class)->itemIdsLike($name);
+            $byName = InventoryItem::query()->where('is_active', true)->whereIn('id', $ids)->orderBy('name')->limit(8)->get(['id', 'name']);
+            if ($byName->count() === 1) {
+                return (int) $byName->first()->id;
+            }
+            if ($byName->count() > 1) {
+                return 'several items are also called "' . $name . '": ' . $byName->pluck('name')->implode(', ') . '. Send the item\'s own name.';
+            }
+
             return 'nothing in your inventory is called "' . $name . '". For a new item send "' . 'N new ' . $name . '".';
         }
 

@@ -768,6 +768,9 @@ class BillReader
                 $line['item_id'] = $item?->id;
                 $line['item'] = $item?->toArray();
                 $line['check'] = $this->check($line, $item !== null ? $this->lastCost($item) : null);
+                // Matched by one of the item's other names ("Kundi Big" is Bread crumbs): said on the card.
+                $line['other_name'] = $item !== null && BillNames::key((string) $line['name']) !== BillNames::key((string) $item->name)
+                    && app(BillNames::class)->itemFor((string) $line['name']) === (int) $item->id;
 
                 return $line;
             }, $data['lines'] ?? []);

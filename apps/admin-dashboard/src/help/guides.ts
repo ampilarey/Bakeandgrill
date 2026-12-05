@@ -1010,6 +1010,22 @@ export const GUIDES: Guide[] = [
     words: 'waste spoiled expired thrown away write off',
   },
   {
+    id: 'stock-other-names',
+    page: '/inventory',
+    title: 'Give an item the other names shops use for it',
+    steps: [
+      'Open Inventory and tap the pencil on the item, such as Bread crumbs.',
+      'Under Other names, type what a shop or a bill calls it, such as Kundi Big, and tap Add name.',
+      'From then on a bill that says Kundi Big is matched to Bread crumbs by itself, on the staff bot and under Bills to check.',
+      'Names the system learned from earlier bills are in the same list, marked from a bill. Tap the cross on one that is wrong.',
+    ],
+    notes: [
+      'One name means one item. If another item already has the name, you are asked before it is moved.',
+      'Searching Inventory for an other name finds the item too.',
+    ],
+    words: 'alias other name local name shop name kundi bill wording nickname',
+  },
+  {
     id: 'purchase-flow',
     page: '/purchasing',
     title: 'Buy stock: from a request to goods received',
@@ -1099,6 +1115,7 @@ export const GUIDES: Guide[] = [
       'A case of cans, bottles or packets is not asked about: one 330 ml can is one can. For an item you count in pieces the bot still asks how many are in one pack, with a button for when it is 1.',
       'A bag the shop charged for, delivery or a fee is marked extra charge, not stock: it stays in the total and nothing is added to your inventory. If the bot got it wrong, tap Fix something, the item, then It is stock: I keep it, or It is a charge, not stock.',
       'If the new product is really one you already have under another name, tap Fix something, the item, then It is another item, and type its name.',
+      'To stop a shop\'s own name coming up as new at all, add it as an other name of the item under Inventory. The card then says the bill\'s wording is another name of that item.',
       'The bot asks its questions one item at a time, in the order on the card.',
       'Weights and volumes are turned into the item\'s own unit by themselves: kg into g, litres into ml. Nothing to set up.',
       'A line such as (24X340 GM) is read as a carton of 24 packs of 340 g. For an item you count in pieces the bot asks only how many are in one 340 g pack. Send 10 and it works out 240 for the carton. Both sizes are remembered, so the next bill asks nothing.',

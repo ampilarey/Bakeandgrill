@@ -21,6 +21,7 @@ import { planShelfLabels, shelfLabelsHtml } from '../utils/shelfLabels';
 import { ScanSheet } from '../components/ScanSheet';
 import { PickOrType } from '../components/PickOrType';
 import { BrandPhotos, BrandThumb } from '../components/BrandPhotos';
+import { ItemOtherNames } from '../components/ItemOtherNames';
 import { InventoryItemPhoto, ItemThumb } from '../components/InventoryItemPhoto';
 import { PriceHistoryChart } from '../components/PriceHistoryChart';
 import {
@@ -1901,6 +1902,11 @@ export default function InventoryPage() {
                   re-labels that number, it does not convert it — you will want a stock count after.
                 </p>
               )}
+            </div>
+
+            {/* What shops and bills call it: matched by itself on the next bill. */}
+            <div style={{ margin: '4px 0 16px' }}>
+              <ItemOtherNames itemId={editItem.id} itemName={editItem.name} canManage={canManage} />
             </div>
 
             {/* ── Brands and packs: whose you buy, and what it comes in ──

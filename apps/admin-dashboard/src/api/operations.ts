@@ -1159,3 +1159,19 @@ export async function updateSupplier(id: number, data: Partial<{
 export async function deleteSupplier(id: number): Promise<void> {
   await req(`/suppliers/${id}`, { method: 'DELETE' });
 }
+
+/** Another name of an inventory item: what a shop or a bill calls it ("Kundi Big" for bread crumbs). */
+export type ItemOtherName = { id: number; text: string; unit: string | null; uses: number; source: 'typed' | 'learned' };
+
+export async function getItemOtherNames(itemId: number): Promise<{ names: ItemOtherName[] }> {
+  return req(`/inventory/${itemId}/names`);
+}
+
+/** `move` takes the name from the item that has it: one name means one item. */
+export async function addItemOtherName(itemId: number, text: string, move = false): Promise<{ names: ItemOtherName[] }> {
+  return req(`/inventory/${itemId}/names`, { method: 'POST', body: JSON.stringify({ text, move }) });
+}
+
+export async function removeItemOtherName(itemId: number, id: number): Promise<{ names: ItemOtherName[] }> {
+  return req(`/inventory/${itemId}/names/${id}`, { method: 'DELETE' });
+}

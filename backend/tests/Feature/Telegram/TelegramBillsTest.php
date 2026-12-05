@@ -820,4 +820,32 @@ class TelegramBillsTest extends TestCase
         $this->assertFalse(\App\Domains\Inventory\Bills\BillReader::saysCharge('Woven Fabric Bags - LARGE'));
         $this->assertFalse(\App\Domains\Inventory\Bills\BillReader::saysCharge('Garbage bags 50pcs'));
     }
+
+    /** Owner, 2026-12-05: a bakery's receipt says "Kundi Big" for bread crumbs. */
+    public function test_an_item_is_found_by_its_other_name_and_the_card_says_so(): void
+    {
+        $crumbs = InventoryItem::create(['name' => 'Bread crumbs', 'unit' => 'piece', 'is_active' => true]);
+        app(\App\Domains\Inventory\Bills\BillNames::class)->add($crumbs, 'Kundi Big');
+        $this->reader($this->answer([
+            ['name' => 'Kundi Big', 'item_id' => 0, 'new_name' => 'Kundi Big', 'new_unit' => 'piece', 'quantity' => 5, 'unit' => 'pcs', 'pack_size' => 0, 'unit_price' => 45, 'amount' => 225, 'gst' => false, 'unsure' => false],
+        ], ['shop' => 'Alcyon Bakery', 'total' => 225]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('<b>1. Bread crumbs</b>', $card);
+        $this->assertStringContainsString('On the bill: Kundi Big</i>, another name of Bread crumbs', $card);
+        $this->assertStringNotContainsString('not in inventory', $card);
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(5, $crumbs->fresh()->current_stock);
+
+        // In Fix, the item is found by typing its other name.
+        $flour = ['name' => 'ATTA', 'item_id' => 0, 'new_name' => 'Atta', 'new_unit' => 'kg', 'quantity' => 1, 'unit' => '', 'pack_size' => 0, 'unit_price' => 20, 'amount' => 20, 'gst' => false, 'unsure' => false];
+        $this->reader($this->answer([$flour], ['total' => 20, 'bill_no' => 'INV-91']));
+        $this->photo();
+        $second = PurchaseBill::orderByDesc('id')->firstOrFail();
+        $this->press('pbm:' . $second->id . '.0.item');
+        $this->telegramText($this->theBot, '5550001', 'kundi')->assertOk();
+        $this->assertStringContainsString('<b>1. Bread crumbs</b>', $this->lastText('5550001'));
+    }
 }

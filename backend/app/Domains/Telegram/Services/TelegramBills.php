@@ -223,7 +223,8 @@ class TelegramBills
                     . $qty((float) $check['times']) . ' times ' . ($check['price_off'] === 'high' ? 'more' : 'less') . '. Check the quantity and the unit.';
             }
             if (mb_strtolower($line['name']) !== mb_strtolower((string) ($line['item']['name'] ?? ''))) {
-                $lines[] = '   <i>On the bill: ' . $e(mb_strimwidth($line['name'], 0, 80, '…')) . '</i>';
+                $lines[] = '   <i>On the bill: ' . $e(mb_strimwidth($line['name'], 0, 80, '…')) . '</i>'
+                    . (!empty($line['other_name']) ? ', another name of ' . $e($line['item']['name']) : '');
             }
         }
         if (count($data['lines']) > 20) {
