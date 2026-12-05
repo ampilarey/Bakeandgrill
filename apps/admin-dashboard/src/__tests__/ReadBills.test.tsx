@@ -207,4 +207,43 @@ describe('Read bills', () => {
     expect(sent.items[0]).toMatchObject({ inventory_item_id: 4, quantity: 5, unit_cost: 22 });
     expect(sent.items[1]).toMatchObject({ inventory_item_id: 8, quantity: 1, unit_cost: 180, purchase_unit_id: 6 });
   });
+
+  it('keeps a bag charge in the order and out of the inventory', async () => {
+    // Owner, 2026-12-05: a shop's bag charge was read as a new item to keep.
+    const withBag: PurchaseBill = { ...ready, id: 32, data: { ...ready.data!, total: 112, lines_total: 112, lines: [
+      line({}),
+      line({ name: 'Woven Fabric Bags - LARGE', item_id: null, item: null, new_name: 'Woven fabric bag', new_unit: 'piece', quantity: 1, unit: 'bag', unit_price: 2, amount: 2, gst: true, charge: true }),
+    ] as never } };
+    fetchPurchaseBills.mockResolvedValue({ enabled: true, bills: [withBag] });
+    page();
+    fireEvent.click(await screen.findByTestId('bill-check-32'));
+    await screen.findByTestId('manual-po-bill');
+
+    expect(screen.getByTestId('manual-po-charge-1')).toHaveTextContent('extra charge, not stock');
+    expect(screen.getByLabelText('What it is')).toHaveValue('Woven fabric bag');
+    await waitFor(() => expect(screen.getByTestId('manual-po-bill-match')).toHaveTextContent("The lines add up to the bill's total, MVR 112.00."));
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Purchase Order|Create PO|^Create/ }));
+    await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+    const sent = createPurchase.mock.calls[0][0];
+    expect(sent.items).toHaveLength(2);
+    expect(sent.items[1]).toEqual({ name: 'Woven fabric bag', charge: true, quantity: 1, unit_cost: 2, gst_rate_bp: 800 });
+    expect(sent.items[1].inventory_item_id).toBeUndefined();
+  });
+
+  it('lets a line read as goods be made a charge, and a charge be made stock again', async () => {
+    page();
+    fireEvent.click(await screen.findByTestId('bill-check-31'));
+    await screen.findByTestId('manual-po-bill');
+
+    // The cola has no item yet: say it is a charge.
+    // The line with no item is the one the form opens on.
+    fireEvent.click(await screen.findByRole('button', { name: 'Item 2 is a charge, not stock' }));
+    expect(screen.getByTestId('manual-po-charge-1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Amount (MVR)')).toHaveValue('180');
+    await waitFor(() => expect(screen.getByTestId('manual-po-bill-match')).toHaveTextContent("The lines add up to the bill's total, MVR 290.00."));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Item 2 is stock' }));
+    expect(screen.queryByTestId('manual-po-charge-1')).not.toBeInTheDocument();
+  });
 });

@@ -12,6 +12,8 @@ class PurchaseItem extends Model
     protected $fillable = [
         'purchase_id',
         'inventory_item_id',
+        // A charge, not stock (a bag, delivery): no inventory item, so the line keeps its own words.
+        'description',
         'quantity',
         'received_quantity',
         'receive_status',

@@ -202,6 +202,10 @@ class BillReader
             if (!empty($line['unsure'])) {
                 $unsure++;
             }
+            // A charge is paid for and never stocked: no item, no unit, no pack to ask about.
+            if (!empty($line['charge'])) {
+                continue;
+            }
             $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? '')));
             if (empty($line['item'])) {
                 if (!$mayAddItems || trim((string) $line['new_name']) === '') {
@@ -446,6 +450,23 @@ class BillReader
         return $done;
     }
 
+    /**
+     * A line is a charge and not stock, or is stock after all (owner, 2026-12-05: a shop's bag
+     * charge was read as a new item to keep). The reader's guess, and a person's to change.
+     */
+    public function setCharge(PurchaseBill $bill, int $line, bool $charge): void
+    {
+        $data = $bill->data;
+        if (isset($data['lines'][$line])) {
+            $data['lines'][$line]['charge'] = $charge;
+            if ($charge) {
+                $data['lines'][$line]['item_id'] = null;
+                $data['lines'][$line]['unsure'] = false;
+            }
+            $bill->forceFill(['data' => $data])->save();
+        }
+    }
+
     /** The person wants to pick each new item's unit themselves. */
     public function unitsByHand(PurchaseBill $bill): void
     {
@@ -513,6 +534,18 @@ class BillReader
         $gstBp = app(\App\Domains\Gst\Services\GstSettingsService::class)->defaultTaxRateBp();
         $items = [];
         foreach ($data['lines'] as $line) {
+            if (!empty($line['charge'])) {
+                // In the order and its total, as it is on the bill and in what was paid; nothing goes on the shelf.
+                $items[] = [
+                    'name' => $line['new_name'] !== '' ? $line['new_name'] : $line['name'],
+                    'charge' => true,
+                    'quantity' => $line['quantity'],
+                    'unit_cost' => $line['unit_price'],
+                    'gst_rate_bp' => $line['gst'] ? $gstBp : 0,
+                ];
+
+                continue;
+            }
             $pack = $line['unit'] !== '' ? $this->packFor($line) : null;
             $items[] = array_filter([
                 'inventory_item_id' => $line['item']['id'],
@@ -720,7 +753,8 @@ class BillReader
             $ids = array_values(array_filter(array_column($data['lines'] ?? [], 'item_id')));
             $items = InventoryItem::query()->whereIn('id', $ids)->where('is_active', true)->get()->keyBy('id');
             $data['lines'] = array_map(function (array $line) use ($items) {
-                $item = $line['item_id'] ? $items->get($line['item_id']) : null;
+                $line['charge'] = !empty($line['charge']);
+                $item = $line['item_id'] && !$line['charge'] ? $items->get($line['item_id']) : null;
                 $line['item_id'] = $item?->id;
                 $line['item'] = $item?->toArray();
                 $line['check'] = $this->check($line, $item !== null ? $this->lastCost($item) : null);
@@ -901,6 +935,8 @@ class BillReader
                 'amount' => round($amount, 2),
                 'gst' => (bool) ($line['gst'] ?? false),
                 'unsure' => $unsure,
+                // Not goods: a bag charge, delivery, a service fee. Paid for, never stocked. An item we keep is never one.
+                'charge' => (bool) ($line['charge'] ?? false) && !$known->has($id),
             ];
         }
 

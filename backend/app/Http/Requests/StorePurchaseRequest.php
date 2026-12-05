@@ -45,7 +45,10 @@ class StorePurchaseRequest extends FormRequest
             'taxable_activity_no' => 'nullable|string|max:30',
             'items' => 'required|array|min:1',
             // Required so POS/admin immediate receives actually update stock.
-            'items.*.inventory_item_id' => 'required|integer|exists:inventory_items,id',
+            // A line that is a charge and not stock (`charge`, with a name) has none; any other line without one is
+            // refused where the order is made (PurchaseController::lineItem).
+            'items.*.inventory_item_id' => 'nullable|integer|exists:inventory_items,id',
+            'items.*.charge' => 'nullable|boolean',
             'items.*.name' => 'nullable|string|max:255',
             // With a pack, the quantity counts packs and the cost is per pack.
             // Without one, both are in the item's own unit, as they always were.

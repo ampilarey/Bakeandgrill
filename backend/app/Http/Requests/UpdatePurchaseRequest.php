@@ -60,7 +60,10 @@ class UpdatePurchaseRequest extends FormRequest
              * point, and two shapes would drift.
              */
             'items' => 'sometimes|array|min:1',
-            'items.*.inventory_item_id' => 'required_with:items|integer|exists:inventory_items,id',
+            // A charge line (not stock) has no item: see StorePurchaseRequest.
+            'items.*.inventory_item_id' => 'nullable|integer|exists:inventory_items,id',
+            'items.*.charge' => 'nullable|boolean',
+            'items.*.name' => 'nullable|string|max:255',
             'items.*.quantity' => 'required_with:items|numeric|min:0.000001',
             'items.*.unit_cost' => 'required_with:items|numeric|min:0',
             'items.*.gst_rate_bp' => 'nullable|integer|min:0|max:10000',

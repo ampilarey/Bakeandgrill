@@ -20,7 +20,7 @@ use Throwable;
  */
 class BillFix
 {
-    public const HELP = "<b>How to type a fix.</b> These are only examples: nothing on your bill has changed. Use your own words and numbers, one fix a row. "
+    public const HELP = '<b>How to type a fix.</b> These are only examples: nothing on your bill has changed. Use your own words and numbers, one fix a row. '
         . "The number in front is the item's number on the card: 1 for the first item, 2 for the second.\n\n"
         . "Wrong shop: <code>shop the right name</code>\n"
         . "Wrong date: <code>date 2026-11-29</code>\n"
@@ -169,6 +169,7 @@ class BillFix
                     return 'Line ' . ($i + 1) . ': ' . $found;
                 }
                 $line['item_id'] = $found;
+                $line['charge'] = false;
                 break;
             case 'new':
                 if ($value === '') {
@@ -177,8 +178,17 @@ class BillFix
                 $line['item_id'] = null;
                 $line['new_name'] = mb_substr($value, 0, 255);
                 $line['unit_ok'] = false;
+                $line['charge'] = false;
                 break;
             case 'ok':
+                break;
+                // A bag the shop charged for, delivery, a fee: in the total, never on the shelf.
+            case 'charge':
+                $line['charge'] = true;
+                $line['item_id'] = null;
+                break;
+            case 'stock':
+                $line['charge'] = false;
                 break;
             case 'remove': case 'delete':
                 $remove[] = $i;

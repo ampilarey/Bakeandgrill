@@ -1434,6 +1434,20 @@ and pack and take one Yes, that is right for all (`pby`, `acceptNewUnits()`); Le
 `data.units_by_hand`) brings back the unit buttons item by item, which is also what an item with no suggested unit gets.
 Never ask the owner to type what the card already shows.
 
+**A charge on the bill is not stock** (owner, 2026-12-05, of a fish shop's receipt with "Woven Fabric Bags 1 BAG 2.00": "the
+bot thinks it is a new item bought… how to handle it?" → "Go"). A purchase line may have no inventory item when it says
+`charge` and has a `name` (`PurchaseController::lineItem()`, the one place both the create and the edit path ask; any other
+line without an item is refused on `items.N.inventory_item_id`, as before). It is a `purchase_items` row with
+`inventory_item_id` null and its words in `description`: in the order's total, GST and what was paid, received as complete,
+and it moves no stock, makes no inventory item and no price history. The reader marks such a line (`charge` in
+`BillVision::SCHEMA`: a carrier bag charged for, delivery, a fee; bags bought to use are goods), `review()` asks nothing
+about it, the card says "extra charge, not stock", and Fix something → the item has It is a charge, not stock / It is
+stock: I keep it (`BillFix` `charge` / `stock`). The manual order form draws a charge as its own short row (What it is,
+Amount, GST inside; `ManualPoLine.charge`), offers A charge, not stock on a line with no item, It is stock on a charge,
+and + Add a charge (bag, delivery); the order's page shows the line under its words, and saving an order's lines again
+keeps it. Never make an inventory item for a charge, and never drop the line: the order must come to what the bill says.
+`PurchaseChargeLinesTest`, `TelegramBillsTest`, `ReadBills.test.tsx`.
+
 ## What reads documents is its own pick
 
 Owner, 2026-11-27 ("I want to add Claude, Gemini, Tesseract switch option where OCR tool is used only. Because Claude and

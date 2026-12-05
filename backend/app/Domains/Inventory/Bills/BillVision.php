@@ -43,7 +43,7 @@ class BillVision
                 'items' => [
                     'type' => 'object',
                     'additionalProperties' => false,
-                    'required' => ['name', 'item_id', 'brand', 'new_name', 'new_unit', 'quantity', 'unit', 'pack_size', 'inner_per_unit', 'each_size', 'each_unit', 'unit_price', 'amount', 'gst', 'unsure'],
+                    'required' => ['name', 'item_id', 'brand', 'new_name', 'new_unit', 'quantity', 'unit', 'pack_size', 'inner_per_unit', 'each_size', 'each_unit', 'unit_price', 'amount', 'gst', 'unsure', 'charge'],
                     'properties' => [
                         'name' => ['type' => 'string', 'description' => 'The line as written on the bill.'],
                         'item_id' => ['type' => 'integer', 'description' => 'The id of the inventory item this line is, from the list, or 0 when none of them is this product.'],
@@ -59,6 +59,7 @@ class BillVision
                         'unit_price' => ['type' => 'number', 'description' => 'What one of that unit cost, as paid: after any discount on the line, GST included.'],
                         'amount' => ['type' => 'number', 'description' => 'The line total as paid, GST included.'],
                         'gst' => ['type' => 'boolean', 'description' => 'True when GST was charged on this line.'],
+                        'charge' => ['type' => 'boolean', 'description' => 'True when the line is not goods to keep but a charge on the bill: a carrier bag the shop charged for, delivery, a service or handling fee, a deposit, rounding. False for anything bought to use or sell, bags bought as stock included.'],
                         'unsure' => ['type' => 'boolean', 'description' => 'True when a figure or the product on this line was hard to read or is a guess.'],
                     ],
                 ],
@@ -76,7 +77,7 @@ class BillVision
         - Give the quantity and the unit it was sold in, exactly as the bill has them: never convert a quantity yourself. The inventory list shows each item's own unit and the packs already defined for it with how many of the own unit one pack holds. When the bill prints a weight or a volume unit for the quantity (kg, g, l, ml), give that unit in "unit" as printed, whatever the item's own unit is: 2 kg of an item counted in g is quantity 2 and unit "kg", never 2000 and never an empty unit. If it sells it in one of the listed packs, use that pack's name exactly. If it sells it in some other pack (a carton of 24 where no carton is defined), give the bill's word for it, and in pack_size how many it holds when the bill says so plainly; when it does not, or says two different things, give 0 and the person is asked. Leave "unit" empty only when the bill prints no unit for the quantity or prints the item's own unit. An unclear pack size alone does not make a line "unsure".
         - Many lines say what a pack is made of in brackets: "(24X340 GM)" is a carton of 24 packs of 340 g each, "(6X3 KG)" a case of 6 bottles of 3 kg each. Give that in inner_per_unit, each_size and each_unit, as printed and never multiplied out: inner_per_unit is how many inner packs one of the unit that was bought holds, so 24 when the carton was bought and 1 when a single bottle or packet out of it was (the unit column says BTL, PKT or PCS, and the price is one bottle's). When you give these, leave pack_size 0 unless the bill plainly says how many of the item's own unit the pack holds.
         - Give the price of one unit and the line total as actually paid. When the bill shows prices before GST and adds GST at the foot, add the GST into the unit price and the amount of the lines it applies to, so that the lines add up to the grand total. Apply a line discount to its line; spread a discount on the whole bill across the lines in proportion.
-        - Leave out lines that are not goods: subtotals, totals, GST, rounding, change, payment and bottle deposits returned. A delivery or service charge is a line of its own with item_id 0.
+        - Leave out lines that are not goods: subtotals, totals, GST, rounding, change, payment and bottle deposits returned. A delivery or service charge, or a carrier bag the shop charged for, is a line of its own with item_id 0 and "charge" true: it is paid for and never put on the shelf. Bags, boxes or packaging bought as goods to use are not charges.
 
         The shop is whoever issued the bill, never the business it is addressed to. The restaurant's own names are listed with the inventory: a bill made out to any of them is the restaurant's own bill, which is the usual case and needs no note. When the shop is clearly one of the suppliers on file, answer with that supplier's name exactly as listed. Branches of one shop are one supplier: a bill headed with a supplier's name plus a place, a branch number or "Pvt Ltd" is that supplier, and so is any name listed as one earlier bills gave it.
 

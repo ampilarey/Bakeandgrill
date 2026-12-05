@@ -855,6 +855,8 @@ export interface Purchase {
     pack_name?: string | null;
     pack_size?: number | null;
     pack_quantity?: number | null;
+    /** A charge, not stock: the line's own words when it has no inventory item. */
+    description?: string | null;
     brand?: string | null;
     inventory_item_id?: number | null;
     inventory_item: { id: number; name: string; unit?: string | null; barcode?: string | null; sku?: string | null } | null;
@@ -911,7 +913,10 @@ export async function updatePurchase(id: number, data: Record<string, unknown>):
 
 /** One line of an order being edited. Quantity and cost are per pack when one is named. */
 export interface PurchaseLineEdit {
-  inventory_item_id: number;
+  /** Absent on a charge that is not stock, which sends `charge` and `name` instead. */
+  inventory_item_id?: number;
+  charge?: boolean;
+  name?: string;
   quantity: number;
   unit_cost: number;
   purchase_unit_id?: number | null;
@@ -1006,7 +1011,9 @@ export async function createPurchase(data: {
    * it, both are already in the item's unit.
    */
   items: {
-    inventory_item_id: number;
+    /** Absent on a charge that is not stock (a bag, delivery), which sends `charge` and its name. */
+    inventory_item_id?: number;
+    charge?: boolean;
     name: string;
     quantity: number;
     unit_cost: number;

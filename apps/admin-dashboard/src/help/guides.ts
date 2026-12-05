@@ -1058,6 +1058,7 @@ export const GUIDES: Guide[] = [
       'Each bill is read in a few seconds and joins the list with its shop, date, number of items and total.',
       'Tap Check on a bill. The manual purchase order opens, filled in. View the bill opens the picture to hold beside it.',
       'Go down the lines. A line that says Not in your inventory needs an item: pick one, or save it as a new item.',
+      'A bag the shop charged for, delivery or a fee shows as Extra charge, not stock. It stays in the order total and nothing goes into your inventory. If it is really something you keep, tap It is stock. For a line read as goods that is only a charge, open it and tap A charge, not stock.',
       'When the lines add up to the bill\'s total, tap Create PO.',
     ],
     notes: [
@@ -1096,6 +1097,7 @@ export const GUIDES: Guide[] = [
     notes: [
       'Products that are not in your inventory yet: the bot lists them with the unit and pack it read off the bill, such as Bitter Lemon 330 ml: can (1 case = 24 can). If that is right, tap Yes, that is right, once for all of them. To choose a unit yourself, tap Let me pick the units: the message and each button then say which item they are for, such as 2: bottle. New items are added when you approve, and the button reads Add and approve.',
       'A case of cans, bottles or packets is not asked about: one 330 ml can is one can. For an item you count in pieces the bot still asks how many are in one pack, with a button for when it is 1.',
+      'A bag the shop charged for, delivery or a fee is marked extra charge, not stock: it stays in the total and nothing is added to your inventory. If the bot got it wrong, tap Fix something, the item, then It is stock: I keep it, or It is a charge, not stock.',
       'If the new product is really one you already have under another name, tap Fix something, the item, then It is another item, and type its name.',
       'The bot asks its questions one item at a time, in the order on the card.',
       'Weights and volumes are turned into the item\'s own unit by themselves: kg into g, litres into ml. Nothing to set up.',

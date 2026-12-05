@@ -275,6 +275,8 @@ export type BillLine = {
   gst: boolean;
   /** Hard to read, or the sum does not come to the amount: look at this one. */
   unsure: boolean;
+  /** Not goods: a bag the shop charged for, delivery, a fee. In the total, never on the shelf. */
+  charge?: boolean;
   /**
    * What the line puts on the shelf in the item's own unit, and how its price stands beside the item's last
    * purchase (owner, 2026-11-30: "many items are listed in kg but in the system I use gram").

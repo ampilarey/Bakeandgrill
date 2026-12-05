@@ -737,4 +737,64 @@ class TelegramBillsTest extends TestCase
         $this->press('pba:' . $bill->id);
         $this->assertEquals(24, InventoryItem::where('name', 'Juice 200 ml')->firstOrFail()->current_stock);
     }
+
+    /** Owner, 2026-12-05: a shop's bag charge was read as a new item to keep. */
+    public function test_a_bag_charge_stays_in_the_total_and_out_of_the_inventory(): void
+    {
+        $this->reader($this->answer([
+            ['name' => 'WHEAT FLOUR 1KG', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 5, 'unit' => '', 'pack_size' => 0, 'unit_price' => 22, 'amount' => 110, 'gst' => false, 'unsure' => false],
+            ['name' => 'Woven Fabric Bags - LARGE', 'item_id' => 0, 'new_name' => 'Woven fabric bag', 'new_unit' => 'piece', 'quantity' => 1, 'unit' => 'bag', 'pack_size' => 0, 'unit_price' => 2, 'amount' => 2, 'gst' => true, 'unsure' => false, 'charge' => true],
+        ], ['total' => 112]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('2. Woven fabric bag</b> · extra charge, not stock', $card);
+        $this->assertStringContainsString('Nothing goes into your inventory', $card);
+        // Nothing asked about it: no new item, no unit, no pack.
+        $this->assertStringNotContainsString('is new', $card);
+        $this->assertStringNotContainsString('not in inventory', $card);
+
+        $items = InventoryItem::count();
+        $this->press('pba:' . $bill->id);
+        $purchase = Purchase::with('items')->firstOrFail();
+        $this->assertEquals(112, (float) $purchase->total);
+        $this->assertEquals(112, (float) $purchase->paid_amount);
+        $this->assertSame($items, InventoryItem::count());
+        $charge = $purchase->items->firstWhere('inventory_item_id', null);
+        $this->assertSame('Woven fabric bag', $charge->description);
+        $this->assertEquals(2, (float) $charge->total_cost);
+        $this->assertGreaterThan(0, $charge->gst_laar);
+        $this->assertEquals(5, $this->flour->fresh()->current_stock);
+    }
+
+    public function test_a_charge_can_be_said_to_be_stock_and_a_line_to_be_a_charge(): void
+    {
+        $this->reader($this->answer([
+            ['name' => 'Delivery', 'item_id' => 0, 'new_name' => 'Delivery', 'new_unit' => '', 'quantity' => 1, 'unit' => '', 'pack_size' => 0, 'unit_price' => 30, 'amount' => 30, 'gst' => false, 'unsure' => false, 'charge' => false],
+            ['name' => 'Paper bags x100', 'item_id' => 0, 'new_name' => 'Paper bags', 'new_unit' => 'piece', 'quantity' => 100, 'unit' => '', 'pack_size' => 0, 'unit_price' => 1, 'amount' => 100, 'gst' => false, 'unsure' => false, 'charge' => true],
+        ], ['total' => 130]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        // The first was read as goods: its Fix menu offers the charge.
+        $this->press('pbi:' . $bill->id . '.0');
+        $this->assertStringContainsString('It is a charge, not stock', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbm:' . $bill->id . '.0.charge');
+        // The second was read as a charge, and is bags we keep.
+        $this->press('pbi:' . $bill->id . '.1');
+        $this->assertStringContainsString('It is stock: I keep it', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbm:' . $bill->id . '.1.stock');
+
+        $card = $this->lastText('5550001');
+        $this->assertStringContainsString('1. Delivery</b> · extra charge, not stock', $card);
+        $this->assertStringContainsString('2. Paper bags: <b>piece</b>', $card);
+        $this->press('pby:' . $bill->id);
+        $this->press('pba:' . $bill->id);
+
+        $purchase = Purchase::with('items')->firstOrFail();
+        $this->assertEquals(130, (float) $purchase->total);
+        $this->assertEquals(100, InventoryItem::where('name', 'Paper bags')->firstOrFail()->current_stock);
+        $this->assertNull(InventoryItem::where('name', 'Delivery')->first());
+    }
 }

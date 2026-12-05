@@ -197,6 +197,11 @@ type ManualPoLine = {
    * so a line with no item yet still says what it is.
    */
   bill?: Pick<BillLine, 'name' | 'quantity' | 'unit' | 'unit_price' | 'amount' | 'unsure' | 'check' | 'inner_per_unit' | 'each_size' | 'each_unit'>;
+  /**
+   * A charge, not stock (owner, 2026-12-05: a shop's bag charge on the bill): a bag, delivery,
+   * a fee. It is in the order's total and nothing goes on the shelf; the amount is `unit_cost`.
+   */
+  charge?: { name: string } | null;
 };
 
 /** "2 carton × MVR 180.00 = MVR 360.00", as read off the bill. */
@@ -206,7 +211,15 @@ export function billLineText(b: NonNullable<ManualPoLine['bill']>): string {
 
 /** A bill's lines as lines of the manual order, every figure the person's to change. */
 export function linesFromBill(lines: BillLine[], canAddItems: boolean): ManualPoLine[] {
-  return lines.map((b) => ({
+  return lines.map((b) => b.charge ? {
+    ...blankManualLine(),
+    charge: { name: b.new_name || b.name },
+    quantity: '1',
+    unit_cost: String(b.amount),
+    gst: b.gst,
+    costTyped: true,
+    bill: { name: b.name, quantity: b.quantity, unit: b.unit, unit_price: b.unit_price, amount: b.amount, unsure: b.unsure, check: b.check, inner_per_unit: b.inner_per_unit, each_size: b.each_size, each_unit: b.each_unit },
+  } : ({
     ...blankManualLine(),
     selection: b.item ? { id: b.item.id, label: b.item.name, item: b.item } : null,
     // No item on file: the "not on the list" form opens with a name to start from.
@@ -404,6 +417,10 @@ function packSize(line: ManualPoLine): number {
  * item's own unit is a separate question, answered by `manualLineBase`.
  */
 function manualLineTotal(line: ManualPoLine): number | null {
+  if (line.charge) {
+    const amount = parseFloat(line.unit_cost);
+    return line.charge.name.trim() !== '' && Number.isFinite(amount) && amount > 0 ? amount : null;
+  }
   if (!line.selection) return null;
   const qty = parseFloat(line.quantity);
   const cost = parseFloat(line.unit_cost);
@@ -828,8 +845,13 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
       return;
     }
     const lines = manualPoForm.lines
-      .filter((l) => l.selection)
+      .filter((l) => l.selection || l.charge)
       .map((l) => {
+        if (l.charge) {
+          // A charge, not stock: in the order and its total, nothing on the shelf.
+          const amount = manualLineTotal(l);
+          return amount === null ? null : { name: l.charge.name.trim(), charge: true, quantity: 1, unit_cost: amount, gst_rate_bp: l.gst ? 800 : 0 };
+        }
         const item = l.selection!.item;
         const qty = parseFloat(l.quantity);
         const cost = parseFloat(l.unit_cost);
@@ -848,10 +870,10 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
           gst_rate_bp: l.gst ? 800 : 0,
         };
       })
-      .filter(Boolean) as { inventory_item_id: number; name: string; quantity: number; unit_cost: number; purchase_unit_id?: number; unit?: string; gst_rate_bp: number }[];
+      .filter(Boolean) as { inventory_item_id?: number; name: string; charge?: boolean; quantity: number; unit_cost: number; purchase_unit_id?: number; unit?: string; gst_rate_bp: number }[];
     if (lines.length === 0) { setManualPoError('Add at least one valid line item.'); return; }
     // A line read from the bill with no item would be left out without a word.
-    const noItem = manualPoForm.lines.filter((l) => l.bill && !l.selection).length;
+    const noItem = manualPoForm.lines.filter((l) => l.bill && !l.selection && !l.charge).length;
     if (noItem > 0) {
       setManualPoError(`${noItem} ${noItem === 1 ? 'line from the bill has' : 'lines from the bill have'} no item yet. Pick or add the item, or remove the line.`);
       return;
@@ -1036,6 +1058,8 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
   const [editPo, setEditPo] = useState<Purchase | null>(null);
   const [editLines, setEditLines] = useState<Array<{
     inventory_item_id: string; name: string; quantity: string; unit_cost: string;
+    /** A charge, not stock: no inventory item, kept under its own name. */
+    charge?: boolean;
     /*
      * Which pack the numbers are counted in. '' means the item's own unit.
      *
@@ -1094,7 +1118,9 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
       const itemId = Number(line.inventory_item_id ?? line.inventory_item?.id ?? 0);
       const base = {
         inventory_item_id: String(itemId || ''),
-        name: line.inventory_item?.name ?? `Item #${line.inventory_item_id ?? '?'}`,
+        name: line.inventory_item?.name ?? line.description ?? `Item #${line.inventory_item_id ?? '?'}`,
+        // A charge, not stock: kept as it is when the order's lines are saved again.
+        charge: !itemId && !!line.description,
         brand: line.brand ?? '',
         brands: [] as string[],
         gst: (line.gst_rate_bp ?? 0) > 0,
@@ -1172,8 +1198,14 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
   const handleSaveLines = async () => {
     if (!editPo) return;
     const lines = editLines
-      .filter((l) => l.inventory_item_id !== '' && parseFloat(l.quantity) > 0)
-      .map((l) => ({
+      .filter((l) => (l.inventory_item_id !== '' || l.charge) && parseFloat(l.quantity) > 0)
+      .map((l) => l.charge ? {
+        name: l.name,
+        charge: true,
+        quantity: parseFloat(l.quantity),
+        unit_cost: parseFloat(l.unit_cost) || 0,
+        gst_rate_bp: l.gst ? 800 : 0,
+      } : ({
         inventory_item_id: Number(l.inventory_item_id),
         quantity: parseFloat(l.quantity),
         unit_cost: parseFloat(l.unit_cost) || 0,
@@ -1558,7 +1590,8 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
                   <div key={item.id} style={{ border: '1px solid var(--color-border)', borderRadius: 12, padding: 12, display: 'grid', gap: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 14 }}>{item.inventory_item?.name ?? '—'}</div>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>{item.inventory_item?.name ?? item.description ?? '—'}</div>
+                        {!item.inventory_item && item.description && <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Extra charge, not stock</div>}
                         {(item.brand || describePack(item, item.inventory_item?.unit)) && (
                           <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }} data-testid={`pack-of-${item.id}`}>
                             {[item.brand, describePack(item, item.inventory_item?.unit)].filter(Boolean).join(' · ')}
@@ -1634,7 +1667,8 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
                 {detail.items?.map((item) => (
                   <tr key={item.id}>
                     <td style={TD}>
-                      {item.inventory_item?.name ?? '—'}
+                      {item.inventory_item?.name ?? item.description ?? '—'}
+                      {!item.inventory_item && item.description && <span style={{ display: 'block', fontSize: 11, color: 'var(--color-text-muted)' }}>Extra charge, not stock</span>}
                       {/* What was bought, in the shape it was bought in: the
                           person at the door is counting boxes, not units. */}
                       {(item.brand || describePack(item, item.inventory_item?.unit)) && (
@@ -2015,11 +2049,59 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
 
           {/* minmax(0, 1fr): a long name on one row must not widen every row past the phone. */}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
-            {manualPoForm.lines.map((line, idx) => (openLine === idx ? (
+            {manualPoForm.lines.map((line, idx) => (line.charge ? (
+              // A charge, not stock: a bag the shop charged for, delivery, a fee.
+              <div key={idx} data-testid={`manual-po-line-${idx}`} style={{ display: 'grid', gap: 8, border: '1px solid var(--color-border)', borderRadius: 10, padding: 12, background: 'var(--color-bg)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-secondary)' }} data-testid={`manual-po-charge-${idx}`}>Item {idx + 1} · extra charge, not stock</span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <Btn small variant="ghost" aria-label={`Item ${idx + 1} is stock`}
+                      onClick={() => {
+                        setManualPoForm((f) => ({ ...f, lines: f.lines.map((l, i) => i === idx ? { ...l, charge: null, newItem: canManageStock && l.charge ? { name: l.charge.name, unit: '' } : null } : l) }));
+                        setOpenLine(idx);
+                      }}>It is stock</Btn>
+                    {manualPoForm.lines.length > 1 && (
+                      <Btn small variant="ghost" onClick={() => removeManualLine(idx)} aria-label={`Remove item ${idx + 1}`}>Remove</Btn>
+                    )}
+                  </div>
+                </div>
+                {line.bill && (
+                  <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.45 }}>On the bill: {line.bill.name} · {billLineText(line.bill)}</p>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 8 }}>
+                  <div>
+                    <label htmlFor={`manual-po-charge-name-${idx}`} style={lineLabelStyle}>What it is</label>
+                    <input id={`manual-po-charge-name-${idx}`} value={line.charge.name} placeholder="Bag, delivery…"
+                      onChange={(e) => setManualPoForm((f) => ({ ...f, lines: f.lines.map((l, i) => i === idx ? { ...l, charge: { name: e.target.value } } : l) }))}
+                      style={inputFont(manualBoxStyle)} />
+                  </div>
+                  <div>
+                    <label htmlFor={`manual-po-charge-amount-${idx}`} style={lineLabelStyle}>Amount (MVR)</label>
+                    <input id={`manual-po-charge-amount-${idx}`} inputMode="decimal" value={line.unit_cost}
+                      onChange={(e) => setManualPoForm((f) => ({ ...f, lines: f.lines.map((l, i) => i === idx ? { ...l, unit_cost: e.target.value } : l) }))}
+                      style={inputFont(manualBoxStyle)} />
+                  </div>
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                  <input type="checkbox" checked={line.gst} aria-label={`GST inside the charge on item ${idx + 1}`}
+                    onChange={(e) => setManualPoForm((f) => ({ ...f, lines: f.lines.map((l, i) => i === idx ? { ...l, gst: e.target.checked } : l) }))} />
+                  8% GST is inside this amount
+                </label>
+                <p style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: 0 }}>It stays in the order total. Nothing goes into your inventory.</p>
+              </div>
+            ) : openLine === idx ? (
               <div key={idx} data-testid={`manual-po-line-${idx}`} style={{ border: '1.5px solid var(--color-primary)', borderRadius: 10, padding: 12, background: 'var(--color-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-secondary)' }}>Item {idx + 1}</span>
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {!line.selection && (
+                      <Btn small variant="ghost" aria-label={`Item ${idx + 1} is a charge, not stock`}
+                        onClick={() => setManualPoForm((f) => ({ ...f, lines: f.lines.map((l, i) => i === idx ? {
+                          ...l, selection: null, newItem: null, quantity: '1',
+                          charge: { name: l.newItem?.name ?? l.bill?.name ?? '' },
+                          unit_cost: l.bill ? String(l.bill.amount) : l.unit_cost,
+                        } : l) }))}>A charge, not stock</Btn>
+                    )}
                     {line.selection && (
                       <Btn small variant="secondary" onClick={() => setOpenLine(null)} aria-label={`Done with item ${idx + 1}`}>Done</Btn>
                     )}
@@ -2388,9 +2470,15 @@ export function PurchaseOrdersPage({ embedded = false }: { embedded?: boolean } 
               </div>
             )))}
           </div>
-          <Btn small variant="secondary" onClick={addManualLine} style={{ margin: '10px 0 12px' }}>
-            + Add line
-          </Btn>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0 12px' }}>
+            <Btn small variant="secondary" onClick={addManualLine}>
+              + Add line
+            </Btn>
+            {/* A bag the shop charged for, delivery, a fee: paid for, never stocked. */}
+            <Btn small variant="ghost" onClick={() => setManualPoForm((f) => ({ ...f, lines: [...f.lines, { ...blankManualLine(), charge: { name: '' }, unit_cost: '' }] }))}>
+              + Add a charge (bag, delivery)
+            </Btn>
+          </div>
           <label htmlFor="manual-po-notes" style={lineLabelStyle}>Notes (optional)</label>
           <textarea id="manual-po-notes" rows={1} value={manualPoForm.notes} onChange={(e) => setManualPoForm((f) => ({ ...f, notes: e.target.value }))}
             style={inputFont({ ...manualBoxStyle, resize: 'vertical', marginBottom: 12 })} />

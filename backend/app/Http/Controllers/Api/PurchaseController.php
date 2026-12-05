@@ -132,7 +132,7 @@ class PurchaseController extends Controller
         // What the bill called each line, kept apart from the order itself.
         $billLines = [];
         foreach ($validated['items'] as $i => $item) {
-            if (trim((string) ($item['bill_name'] ?? '')) !== '') {
+            if (trim((string) ($item['bill_name'] ?? '')) !== '' && !empty($item['inventory_item_id'])) {
                 $billLines[] = ['bill_name' => (string) $item['bill_name'], 'inventory_item_id' => (int) $item['inventory_item_id'], 'unit' => (string) (($item['unit'] ?? '') !== '' ? $item['unit']
                     : (empty($item['purchase_unit_id']) ? '' : \App\Models\InventoryPurchaseUnit::query()->whereKey((int) $item['purchase_unit_id'])->value('name')))];
             }
@@ -279,8 +279,8 @@ class PurchaseController extends Controller
         $purchase->items()->delete();
 
         $subtotal = 0.0;
-        foreach ($lines as $line) {
-            $inventoryItem = InventoryItem::find($line['inventory_item_id']);
+        foreach ($lines as $n => $line) {
+            $inventoryItem = $this->lineItem($line, (int) $n, lock: false);
 
             // The same conversion the order was created through, so a line
             // edited into "2 cases" prices exactly as it would have on day one.
@@ -299,6 +299,7 @@ class PurchaseController extends Controller
             PurchaseItem::create([
                 'purchase_id' => $purchase->id,
                 'inventory_item_id' => $inventoryItem?->id,
+                'description' => $inventoryItem === null ? mb_substr(trim((string) $line['name']), 0, 255) : null,
                 'quantity' => $priced['quantity'],
                 'unit_cost' => $priced['unit_cost'],
                 'total_cost' => $priced['total'],
@@ -555,6 +556,29 @@ class PurchaseController extends Controller
         return $purchase->fresh(['supplier', 'items.inventoryItem', 'receipts']);
     }
 
+    /**
+     * The inventory item a line is for, or null for a charge that is not stock (owner, 2026-12-05:
+     * a shop's bag charge on a bill). A charge says so and has a name; any other line without an
+     * item is refused, as it always was.
+     *
+     * @param array<string, mixed> $line
+     */
+    private function lineItem(array $line, int $n, bool $lock): ?InventoryItem
+    {
+        if (!empty($line['inventory_item_id'])) {
+            $query = InventoryItem::query();
+
+            return ($lock ? $query->lockForUpdate() : $query)->find($line['inventory_item_id']);
+        }
+        if (empty($line['charge']) || trim((string) ($line['name'] ?? '')) === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                "items.{$n}.inventory_item_id" => 'Pick the inventory item for this line, or mark it as a charge that is not stock and give it a name.',
+            ]);
+        }
+
+        return null;
+    }
+
     private function createFromPayload(array $validated, Request $request): Purchase
     {
         // One seller. A typed shop name becomes a supplier record, so every
@@ -596,11 +620,8 @@ class PurchaseController extends Controller
 
             $subtotal = 0;
 
-            foreach ($validated['items'] as $itemPayload) {
-                $inventoryItem = null;
-                if (!empty($itemPayload['inventory_item_id'])) {
-                    $inventoryItem = InventoryItem::lockForUpdate()->find($itemPayload['inventory_item_id']);
-                }
+            foreach ($validated['items'] as $n => $itemPayload) {
+                $inventoryItem = $this->lineItem($itemPayload, (int) $n, lock: true);
 
                 /*
                  * A line may be priced by the pack — one case of eggs rather
@@ -628,6 +649,7 @@ class PurchaseController extends Controller
                 $purchaseItem = PurchaseItem::create([
                     'purchase_id' => $purchase->id,
                     'inventory_item_id' => $inventoryItem?->id,
+                    'description' => $inventoryItem === null ? mb_substr(trim((string) $itemPayload['name']), 0, 255) : null,
                     'quantity' => $newQty,
                     'unit_cost' => $priced['unit_cost'],
                     'total_cost' => $lineTotal,
