@@ -240,7 +240,7 @@ class BillReader
                 . ' hard to read (marked ⚠). Tap Fix something, then the item: put it right, or tap It is right as read.';
         }
         if ($data['total'] > 0 && abs($data['total'] - $data['lines_total']) > 0.05) {
-            $out['blocking'][] = 'The lines do not add up to the bill\'s total.';
+            $out['blocking'][] = 'The items come to MVR ' . number_format($data['lines_total'], 2) . ' but the bill says MVR ' . number_format($data['total'], 2) . '. Tap which one is right.';
         }
 
         return $out;
@@ -290,6 +290,45 @@ class BillReader
     }
 
     /** A person looked at the lines whose price is far from last time's and says they are right. */
+    /**
+     * The lines and the bill's total disagree and a person says which is right (owner, 2026-12-06: a cafe receipt
+     * whose rows were before GST and service charge, 105.00 against 115.00, with nothing to tap). `total`: what was
+     * paid is the bill's total, so every line takes its share of the difference and its price follows. `lines`: the
+     * items are right as read, so the total is theirs.
+     */
+    public function settleTotal(PurchaseBill $bill, string $trust): bool
+    {
+        $data = $bill->data;
+        $sum = round(array_sum(array_column($data['lines'], 'amount')), 2);
+        $total = (float) $data['total'];
+        if ($total <= 0 || abs($total - $sum) <= 0.05) {
+            return false;
+        }
+        if ($trust === 'lines') {
+            $data['total'] = $sum;
+        } else {
+            $with = array_keys(array_filter($data['lines'], fn (array $line): bool => $line['amount'] > 0));
+            if ($with === [] || $sum <= 0) {
+                return false;
+            }
+            $left = $total;
+            foreach ($with as $n => $i) {
+                $amount = $n === count($with) - 1 ? round($left, 2) : round($total * $data['lines'][$i]['amount'] / $sum, 2);
+                $left -= $amount;
+                $data['lines'][$i]['amount'] = $amount;
+                if ($data['lines'][$i]['quantity'] > 0) {
+                    $data['lines'][$i]['unit_price'] = round($amount / $data['lines'][$i]['quantity'], 4);
+                }
+            }
+            // A price that moved is looked at again.
+            $data['prices_ok'] = false;
+        }
+        $data['lines_total'] = round(array_sum(array_column($data['lines'], 'amount')), 2);
+        $bill->forceFill(['data' => $data])->save();
+
+        return true;
+    }
+
     public function pricesChecked(PurchaseBill $bill): void
     {
         $data = $bill->data;

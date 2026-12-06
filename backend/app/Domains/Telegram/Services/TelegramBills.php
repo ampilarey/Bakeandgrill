@@ -267,8 +267,20 @@ class TelegramBills
                 $lines[] = '• ' . TelegramText::e($reason);
             }
             $lines[] = 'Fix it here, or open it in Admin.';
+            // Lines and total disagree: one tap says which is right, nothing to type.
+            $off = $data['total'] > 0 && abs($data['total'] - $data['lines_total']) > 0.05;
+            if ($off) {
+                $lines[] = '';
+                $lines[] = 'If you paid <b>' . $money($data['total']) . '</b>, tap that: the difference (GST, a service charge) is shared over the items. If the items are right as shown, tap the other.';
+            }
 
-            return [implode("\n", $lines), [[$fix], [$open, $remove]]];
+            return [implode("\n", $lines), [
+                ...($off ? [
+                    [['text' => 'I paid ' . $money($data['total']) . ': fit the items', 'callback_data' => 'pbt:' . $bill->id . '.0.total']],
+                    [['text' => 'The items are right: ' . $money($data['lines_total']), 'callback_data' => 'pbt:' . $bill->id . '.0.lines']],
+                ] : []),
+                [$fix], [$open, $remove],
+            ]];
         }
 
         // Maybe entered already: a person looks before anything else is asked.
@@ -558,8 +570,14 @@ class TelegramBills
             return;
         }
 
-        if (in_array($action, ['pbu', 'pbk', 'pbv', 'pbd', 'pby', 'pbw', 'pbo'], true)) {
-            if ($action === 'pbd') {
+        if (in_array($action, ['pbu', 'pbk', 'pbv', 'pbd', 'pby', 'pbw', 'pbo', 'pbt'], true)) {
+            if ($action === 'pbt') {
+                if (!$reader->settleTotal($bill, ($parts[2] ?? '') === 'lines' ? 'lines' : 'total')) {
+                    $this->client->answerCallback($bot, $callbackId, 'The items and the total already agree.', true);
+
+                    return;
+                }
+            } elseif ($action === 'pbd') {
                 $reader->differentBill($bill);
             } elseif ($action === 'pby') {
                 $reader->acceptNewUnits($bill);

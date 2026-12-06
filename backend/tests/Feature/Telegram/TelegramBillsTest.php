@@ -185,7 +185,7 @@ class TelegramBillsTest extends TestCase
         $card = end($card);
         $this->assertStringContainsString('Before this can be approved', $card['text']);
         $this->assertStringContainsString('Item 1 was hard to read (marked ⚠)', $card['text']);
-        $this->assertStringContainsString('The lines do not add up to the bill', $card['text']);
+        $this->assertStringContainsString('The items come to MVR 110.00 but the bill says MVR 300.00', $card['text']);
         $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
 
         $this->press('pba:' . PurchaseBill::firstOrFail()->id);
@@ -883,7 +883,7 @@ class TelegramBillsTest extends TestCase
         $bill = PurchaseBill::firstOrFail();
 
         $card = $this->lastText('5550001');
-        $this->assertStringNotContainsString('do not add up', $card);
+        $this->assertStringNotContainsString('Tap which one is right', $card);
         $this->assertStringContainsString('2 × MVR 2.00 = <b>MVR 4.00</b>', $card);
         $this->assertEquals(4.0, $bill->data['lines'][1]['amount']);
         // The line with no GST on it is as the bill printed it.
@@ -899,5 +899,44 @@ class TelegramBillsTest extends TestCase
         $this->assertSame($lines, \App\Domains\Inventory\Bills\BillReader::gstIntoLines($lines, 108.0, 8.0));
         // Off by something that is not the GST: left for a person, never forced to fit.
         $this->assertSame($lines, \App\Domains\Inventory\Bills\BillReader::gstIntoLines($lines, 120.0, 8.0));
+    }
+
+    public function test_lines_that_miss_the_total_are_settled_in_one_tap(): void
+    {
+        // A cafe's receipt: the row is before GST and service charge, 105.00 against 115.00 paid.
+        $answer = $this->answer([
+            ['name' => 'WHEAT FLOUR 1KG', 'item_id' => $this->flour->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 3, 'unit' => '', 'pack_size' => 0, 'unit_price' => 35, 'amount' => 105, 'gst' => true, 'unsure' => false],
+        ], ['total' => 115, 'gst_total' => 8.52]);
+        $this->reader($answer);
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->sent('5550001');
+        $card = end($card);
+        $this->assertStringContainsString('The items come to MVR 105.00 but the bill says MVR 115.00', $card['text']);
+        $keys = json_encode($card['reply_markup']);
+        $this->assertStringContainsString('pbt:' . $bill->id . '.0.total', $keys);
+        $this->assertStringContainsString('pbt:' . $bill->id . '.0.lines', $keys);
+
+        $this->press('pbt:' . $bill->id . '.0.total');
+        $bill->refresh();
+        $this->assertEquals(115.0, $bill->data['lines'][0]['amount']);
+        $this->assertEqualsWithDelta(38.3333, $bill->data['lines'][0]['unit_price'], 0.0001);
+        $this->assertStringNotContainsString('Tap which one is right', $this->lastEdit()['text']);
+
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(115, (float) Purchase::firstOrFail()->total);
+    }
+
+    public function test_the_items_can_be_said_right_and_the_total_follows(): void
+    {
+        $this->reader($this->answer([], ['total' => 300]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $this->press('pbt:' . $bill->id . '.0.lines');
+        $this->assertEquals(110.0, $bill->refresh()->data['total']);
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(110, (float) Purchase::firstOrFail()->total);
     }
 }

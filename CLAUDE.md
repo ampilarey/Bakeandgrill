@@ -1455,6 +1455,11 @@ in its own column, lines 647.19 against a total of 647.51, "The lines do not add
 miss the total and the lines plus `gst_total` meet it (0.05 either way), `BillReader::gstIntoLines()`, the last step of
 `tidy()`'s lines, puts the GST into the lines marked GST (all of them when none is), by their share, and sets each one's
 price from its new amount; a gap that is not the GST is left for a person, and GST already inside is never added twice.
+**A total that does not match is settled in a tap** (owner, 2026-12-06, a cafe's receipt: 3 × 35.00 = 105.00 against a total
+of 115.00, the card only said the lines do not add up, with nothing to tap). The card says "The items come to MVR x but the
+bill says MVR y" and offers I paid MVR y: fit the items and The items are right: MVR x (`pbt`, `BillReader::settleTotal()`):
+the first shares the difference over the lines by their amounts and sets each price from its new amount (the prices are
+looked at again), the second makes the total the lines'. Never leave a mismatch with only words.
 
 **An item's other names** (owner, 2026-12-05, of "Kundi Big" on a bakery's receipt for bread crumbs: "some shops use local
 name or their own name… is it possible to add other names to each inventory item?"). It is the memory bills already taught
