@@ -1461,6 +1461,11 @@ bill says MVR y" and offers I paid MVR y: fit the items and The items are right:
 the first shares the difference over the lines by their amounts and sets each price from its new amount (the prices are
 looked at again), the second makes the total the lines'. Never leave a mismatch with only words. Fix something also has The bill's
 total (owner, same day, after an item taken off left the total with no way to change it): one number typed.
+**The date is picked, never typed** (owner, 2026-12-06: "cant u add to pick year, month, day instead of writing. Always
+minimum writing"). Fix something → The date opens `TelegramBills::datePicker()` (`pbc`): Today, Yesterday and the six days
+before as buttons, This month, Last month, and Another month or year (year, then month, then day), never a day that has
+not come; the pick goes through `BillFix` as `date YYYY-MM-DD`. A new thing to fix on a bill that has a small set of
+answers is buttons; typing is for a name or a number only.
 
 **An item's other names** (owner, 2026-12-05, of "Kundi Big" on a bakery's receipt for bread crumbs: "some shops use local
 name or their own name… is it possible to add other names to each inventory item?"). It is the memory bills already taught

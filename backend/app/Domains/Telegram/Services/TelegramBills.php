@@ -14,6 +14,7 @@ use App\Models\PurchaseBill;
 use App\Models\TelegramLink;
 use App\Models\User;
 use App\Support\DeferAfterResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -435,6 +436,55 @@ class TelegramBills
     }
 
     /**
+     * The bill's date by taps: the last days first, since most bills are days old, then year, month and day.
+     * Never a day that has not come yet.
+     *
+     * @return array{0: string, 1: array<int, array<int, array<string, string>>>}
+     */
+    private function datePicker(PurchaseBill $bill, string $step): array
+    {
+        $id = $bill->id;
+        $today = now()->startOfDay();
+        $b = fn (string $text, string $value): array => ['text' => $text, 'callback_data' => "pbc:{$id}.0.{$value}"];
+        $back = fn (string $value): array => ['text' => '‹ Back', 'callback_data' => $value === '' ? "pbm:{$id}.0.date" : "pbc:{$id}.0.{$value}"];
+
+        if (preg_match('/^m(\d{4})-(\d{2})$/', $step, $m)) {
+            $month = Carbon::create((int) $m[1], (int) $m[2], 1)->startOfDay();
+            $last = $month->isSameMonth($today) ? $today->day : $month->daysInMonth;
+            $days = array_map(fn (int $d) => $b((string) $d, 'd' . $month->copy()->day($d)->format('Y-m-d')), range(1, $last));
+
+            return ['📅 <b>' . $month->format('F Y') . '</b>: which day?', [...array_chunk($days, 7), [$back('y' . $m[1])]]];
+        }
+        if (preg_match('/^y(\d{4})$/', $step, $m)) {
+            $last = (int) $m[1] === $today->year ? $today->month : 12;
+            $months = array_map(fn (int $n) => $b(Carbon::create((int) $m[1], $n, 1)->format('M'), sprintf('m%s-%02d', $m[1], $n)), range(1, $last));
+
+            return ['📅 <b>' . $m[1] . '</b>: which month?', [...array_chunk($months, 4), [$back('y')]]];
+        }
+        if ($step === 'y') {
+            return ['📅 Which year?', [
+                array_map(fn (int $y) => $b((string) $y, 'y' . $y), [$today->year, $today->year - 1, $today->year - 2]),
+                [$back('')],
+            ]];
+        }
+
+        $recent = [];
+        foreach (range(0, 7) as $ago) {
+            $day = $today->copy()->subDays($ago);
+            $recent[] = $b(match ($ago) {
+                0 => 'Today', 1 => 'Yesterday', default => $day->format('D j M')
+            }, 'd' . $day->format('Y-m-d'));
+        }
+        $now = $bill->data['date'] ?? null;
+
+        return ['📅 <b>The bill\'s date.</b> Tap the day.' . ($now ? ' Now it is ' . Carbon::parse($now)->format('D j M Y') . '.' : ''), [
+            ...array_chunk($recent, 2),
+            [$b('This month', 'm' . $today->format('Y-m')), $b('Last month', 'm' . $today->copy()->subMonthNoOverflow()->format('Y-m'))],
+            [$b('Another month or year', 'y')],
+        ]];
+    }
+
+    /**
      * Fix something, step 2: what about this item.
      *
      * @return array{0: string, 1: array<int, array<int, array<string, string>>>}
@@ -522,6 +572,27 @@ class TelegramBills
             }
             $this->client->answerCallback($bot, $callbackId);
             [$html, $buttons] = $this->fixItem($bill, $lineNo, $line);
+            $this->client->editMessage($bot, $link->chat_id, $messageId, $html, $buttons);
+
+            return;
+        }
+
+        // The date is picked, never typed (owner, 2026-12-06: "cant u add to pick year, month, day instead of writing").
+        if ($action === 'pbc' || ($action === 'pbm' && $parts[2] === 'date')) {
+            $pick = $action === 'pbc' ? $parts[2] : '';
+            if (preg_match('/^d(\d{4}-\d{2}-\d{2})$/', $pick, $m)) {
+                $set = app(\App\Domains\Inventory\Bills\BillFix::class)->apply($bill, 'date ' . $m[1])['done'] > 0;
+                $this->client->answerCallback($bot, $callbackId, $set ? 'Date set.' : 'That date cannot be used.', !$set);
+                if ($set) {
+                    $this->client->editMessage($bot, $link->chat_id, $messageId, '✓ The date is ' . Carbon::parse($m[1])->format('D j M Y') . '.');
+                    [$html, $buttons] = $this->card($bill->refresh(), $user);
+                    $this->client->sendMessage($bot, $link->chat_id, $html, $buttons);
+                }
+
+                return;
+            }
+            $this->client->answerCallback($bot, $callbackId);
+            [$html, $buttons] = $this->datePicker($bill, $pick);
             $this->client->editMessage($bot, $link->chat_id, $messageId, $html, $buttons);
 
             return;

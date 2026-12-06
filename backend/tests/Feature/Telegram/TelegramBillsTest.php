@@ -954,4 +954,36 @@ class TelegramBillsTest extends TestCase
         $this->assertEquals(110.0, $bill->fresh()->data['total']);
         $this->assertStringNotContainsString('Tap which one is right', $this->lastText('5550001'));
     }
+
+    public function test_the_date_is_picked_with_taps_never_typed(): void
+    {
+        $this->reader($this->answer());
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $this->press('pbf:' . $bill->id);
+        $this->press('pbm:' . $bill->id . '.0.date');
+        $menu = $this->lastEdit();
+        $this->assertStringContainsString('Tap the day', $menu['text']);
+        $keys = json_encode($menu['reply_markup']);
+        $this->assertStringContainsString('Yesterday', $keys);
+        $this->assertStringContainsString('pbc:' . $bill->id . '.0.d' . now()->subDays(3)->toDateString(), $keys);
+
+        // Another year: year, month, day, each a tap.
+        $last = now()->year - 1;
+        $this->press('pbc:' . $bill->id . '.0.y');
+        $this->assertStringContainsString('y' . $last, json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbc:' . $bill->id . '.0.y' . $last);
+        $this->assertStringContainsString('m' . $last . '-03', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbc:' . $bill->id . '.0.m' . $last . '-03');
+        $this->assertStringContainsString('d' . $last . '-03-31', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbc:' . $bill->id . '.0.d' . $last . '-03-14');
+        $this->assertSame($last . '-03-14', $bill->fresh()->data['date']);
+
+        // This month never offers a day that has not come, and a forged one is refused.
+        $this->press('pbc:' . $bill->id . '.0.m' . now()->format('Y-m'));
+        $this->assertStringNotContainsString('d' . now()->addDay()->toDateString(), json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbc:' . $bill->id . '.0.d' . now()->addDays(2)->toDateString());
+        $this->assertSame($last . '-03-14', $bill->fresh()->data['date']);
+    }
 }
