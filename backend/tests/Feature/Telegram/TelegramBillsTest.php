@@ -939,4 +939,19 @@ class TelegramBillsTest extends TestCase
         $this->press('pba:' . $bill->id);
         $this->assertEquals(110, (float) Purchase::firstOrFail()->total);
     }
+
+    public function test_the_bills_total_is_fixed_from_the_fix_menu(): void
+    {
+        $this->reader($this->answer([], ['total' => 300]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $this->press('pbf:' . $bill->id);
+        $this->assertStringContainsString('pbm:' . $bill->id . '.0.total', json_encode($this->sent('5550001')));
+        $this->press('pbm:' . $bill->id . '.0.total');
+        $this->assertStringContainsString('right total', $this->lastEdit()['text']);
+        $this->telegramText($this->theBot, '5550001', '110')->assertOk();
+        $this->assertEquals(110.0, $bill->fresh()->data['total']);
+        $this->assertStringNotContainsString('Tap which one is right', $this->lastText('5550001'));
+    }
 }

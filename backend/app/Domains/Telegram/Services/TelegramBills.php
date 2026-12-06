@@ -424,6 +424,8 @@ class TelegramBills
             ['text' => 'The shop', 'callback_data' => "pbm:{$id}.0.shop"],
             ['text' => 'The date', 'callback_data' => "pbm:{$id}.0.date"],
             ['text' => 'The bill no.', 'callback_data' => "pbm:{$id}.0.bill"],
+        ], [
+            ['text' => 'The bill\'s total', 'callback_data' => "pbm:{$id}.0.total"],
         ]];
         foreach (array_slice(app(BillReader::class)->present($bill)['data']['lines'], 0, 20) as $i => $line) {
             $rows[] = [['text' => ($i + 1) . '. ' . mb_strimwidth((string) ($line['item']['name'] ?? $line['new_name']), 0, 40, '…'), 'callback_data' => "pbi:{$id}.{$i}"]];
@@ -530,7 +532,7 @@ class TelegramBills
             $field = $parts[2];
             $line = $reader->present($bill)['data']['lines'][$lineNo] ?? null;
             $n = $lineNo + 1;
-            if (!in_array($field, ['shop', 'date', 'bill'], true) && $line === null) {
+            if (!in_array($field, ['shop', 'date', 'bill', 'total'], true) && $line === null) {
                 $this->client->answerCallback($bot, $callbackId, 'That item is no longer on the bill.', true);
 
                 return;
@@ -556,6 +558,7 @@ class TelegramBills
                 'shop' => ['shop ', 'Type the shop\'s right name.'],
                 'date' => ['date ', 'Type the right date, like 2026-11-29.'],
                 'bill' => ['bill ', 'Type the right bill number.'],
+                'total' => ['total ', 'Type the bill\'s right total, like 105.00. Now it is ' . number_format((float) ($bill->data['total'] ?? 0), 2) . '.'],
                 'item' => [$n . ' item ', 'Which item of yours is line ' . $n . ' (' . $name . ')? Type its name as it is in your inventory. For a new item, type <b>new</b> and then its name.'],
                 'qty' => [$n . ' qty ', $name . ': type the right quantity. Now it is ' . $num((float) $line['quantity']) . '.'],
                 'unit' => [$n . ' unit ', $name . ': type the unit it was bought in, like kg, g, ctn, bottle, packet.'],

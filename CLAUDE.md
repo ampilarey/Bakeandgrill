@@ -1459,7 +1459,8 @@ price from its new amount; a gap that is not the GST is left for a person, and G
 of 115.00, the card only said the lines do not add up, with nothing to tap). The card says "The items come to MVR x but the
 bill says MVR y" and offers I paid MVR y: fit the items and The items are right: MVR x (`pbt`, `BillReader::settleTotal()`):
 the first shares the difference over the lines by their amounts and sets each price from its new amount (the prices are
-looked at again), the second makes the total the lines'. Never leave a mismatch with only words.
+looked at again), the second makes the total the lines'. Never leave a mismatch with only words. Fix something also has The bill's
+total (owner, same day, after an item taken off left the total with no way to change it): one number typed.
 
 **An item's other names** (owner, 2026-12-05, of "Kundi Big" on a bakery's receipt for bread crumbs: "some shops use local
 name or their own name… is it possible to add other names to each inventory item?"). It is the memory bills already taught
