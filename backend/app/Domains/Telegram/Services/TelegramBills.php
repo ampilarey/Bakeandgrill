@@ -379,6 +379,28 @@ class TelegramBills
             ]];
         }
 
+        // The bill's own size against the item's pack of that name (owner, 2026-12-09: a 10 kg bag went in as 9000 g).
+        if (($review['size_off'] ?? []) !== []) {
+            $i = $review['size_off'][0];
+            $line = $data['lines'][$i];
+            $own = (string) ($line['item']['unit'] ?? $line['new_unit']);
+            [$count, $unit] = $reader->stated($line);
+            $num = fn (float $v): string => rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.');
+            $billSays = $num($count) . ' ' . $unit;
+            $packSays = $num((float) $reader->unitsIn($line)) . ' ' . $own;
+            $lines[] = '';
+            $lines[] = '⚠ <b>Item ' . ($i + 1) . ', ' . TelegramText::e($nameOf($line)) . ':</b> the bill says one '
+                . TelegramText::e($line['unit']) . ' is <b>' . TelegramText::e($billSays) . '</b>, but your pack "' . TelegramText::e($line['unit'])
+                . '" is set to <b>' . TelegramText::e($packSays) . '</b>. Which is right?';
+
+            return [implode("\n", $lines), [
+                [['text' => ($i + 1) . ': the bill, ' . $billSays, 'callback_data' => 'pbz:' . $bill->id . '.' . $i . '.bill']],
+                [['text' => ($i + 1) . ': my pack, ' . $packSays, 'callback_data' => 'pbz:' . $bill->id . '.' . $i . '.keep']],
+                [$fix],
+                [$open, $remove],
+            ]];
+        }
+
         // A price far from the last purchase is most often a unit read wrong: a person looks first.
         if ($review['price_off'] !== []) {
             $lines[] = '';
@@ -503,7 +525,13 @@ class TelegramBills
                 [$b('🗑 Take this item off', 'remove'), ['text' => '‹ Back', 'callback_data' => "pbf:{$id}"]],
             ]];
         }
+        $stated = $reader->stated($line);
+        $rows = [];
+        if ($stated !== null) {
+            $rows[] = [$b('As the bill says: ' . rtrim(rtrim(number_format($stated[0], 3, '.', ''), '0'), '.') . ' ' . $stated[1] . ' each', 'stated')];
+        }
         $rows = [
+            ...$rows,
             [$b('It is another item', 'item'), $b('Quantity', 'qty')],
             [$b('Unit', 'unit'), $b('Price of one', 'price')],
             [$b($inner ? 'How many in one ' . $reader->innerLabel($line) : 'How many in one pack', $inner ? 'each' : 'pack')],
@@ -577,6 +605,36 @@ class TelegramBills
             return;
         }
 
+        if ($action === 'pbz' || $action === 'pbq') {
+            $line = $reader->present($bill)['data']['lines'][$lineNo] ?? null;
+            if ($line === null) {
+                $this->client->answerCallback($bot, $callbackId, 'That item is no longer on the bill.', true);
+
+                return;
+            }
+            if ($action === 'pbz') {
+                $parts[2] === 'bill' ? $reader->useStated($bill, $lineNo) : $reader->keepPack($bill, $lineNo);
+                $this->client->answerCallback($bot, $callbackId, 'Noted.');
+                [$html, $buttons] = $this->card($bill->refresh(), $user);
+                $this->client->editMessage($bot, $link->chat_id, $messageId, $html, $buttons);
+
+                return;
+            }
+            $choice = $reader->unitChoices($line)[(int) $parts[2]] ?? null;
+            if ($choice === null) {
+                $this->client->answerCallback($bot, $callbackId, 'That unit is no longer offered.', true);
+
+                return;
+            }
+            app(\App\Domains\Inventory\Bills\BillFix::class)->apply($bill, ($lineNo + 1) . ' unit ' . $choice['value']);
+            $this->client->answerCallback($bot, $callbackId, 'Unit set.');
+            $this->client->editMessage($bot, $link->chat_id, $messageId, '✓ Item ' . ($lineNo + 1) . ' is counted in ' . TelegramText::e($choice['label']) . '.');
+            [$html, $buttons] = $this->card($bill->refresh(), $user);
+            $this->client->sendMessage($bot, $link->chat_id, $html, $buttons);
+
+            return;
+        }
+
         // The date is picked, never typed (owner, 2026-12-06: "cant u add to pick year, month, day instead of writing").
         if ($action === 'pbc' || ($action === 'pbm' && $parts[2] === 'date')) {
             $pick = $action === 'pbc' ? $parts[2] : '';
@@ -608,6 +666,30 @@ class TelegramBills
 
                 return;
             }
+            if ($field === 'stated') {
+                $done = $reader->useStated($bill, $lineNo);
+                $this->client->answerCallback($bot, $callbackId, $done ? 'Done.' : 'The bill gives no size for it.', !$done);
+                if ($done) {
+                    $this->client->editMessage($bot, $link->chat_id, $messageId, '✓ Item ' . $n . ' goes in as the bill says.');
+                    [$html, $buttons] = $this->card($bill->refresh(), $user);
+                    $this->client->sendMessage($bot, $link->chat_id, $html, $buttons);
+                }
+
+                return;
+            }
+            if ($field === 'unit') {
+                $rows = [];
+                foreach ($reader->unitChoices($line) as $k => $choice) {
+                    $rows[] = ['text' => mb_strimwidth($choice['label'], 0, 40, '…'), 'callback_data' => "pbq:{$bill->id}.{$lineNo}.{$k}"];
+                }
+                $rows = array_chunk($rows, 2);
+                $rows[] = [['text' => 'Another unit: type it', 'callback_data' => "pbm:{$bill->id}.{$lineNo}.unitx"], ['text' => '‹ Back', 'callback_data' => "pbi:{$bill->id}.{$lineNo}"]];
+                $this->client->answerCallback($bot, $callbackId);
+                $this->client->editMessage($bot, $link->chat_id, $messageId, '✏️ ' . TelegramText::e((string) ($line['item']['name'] ?? $line['new_name']))
+                    . ': which unit is the quantity (' . rtrim(rtrim(number_format((float) $line['quantity'], 3, '.', ''), '0'), '.') . ') in? Tap it.', $rows);
+
+                return;
+            }
             if (in_array($field, ['remove', 'ok', 'charge', 'stock'], true)) {
                 app(\App\Domains\Inventory\Bills\BillFix::class)->apply($bill, $n . ' ' . $field);
                 $this->client->answerCallback($bot, $callbackId, $field === 'remove' ? 'Taken off.' : 'Noted.');
@@ -632,7 +714,7 @@ class TelegramBills
                 'total' => ['total ', 'Type the bill\'s right total, like 105.00. Now it is ' . number_format((float) ($bill->data['total'] ?? 0), 2) . '.'],
                 'item' => [$n . ' item ', 'Which item of yours is line ' . $n . ' (' . $name . ')? Type its name as it is in your inventory. For a new item, type <b>new</b> and then its name.'],
                 'qty' => [$n . ' qty ', $name . ': type the right quantity. Now it is ' . $num((float) $line['quantity']) . '.'],
-                'unit' => [$n . ' unit ', $name . ': type the unit it was bought in, like kg, g, ctn, bottle, packet.'],
+                'unitx' => [$n . ' unit ', $name . ': type the unit it was bought in, like kg, g, ctn, bottle, packet.'],
                 'price' => [$n . ' price ', $name . ': type the right price of one. Now it is ' . number_format((float) $line['unit_price'], 2) . '.'],
                 'each' => [$n . ' each ', $name . ': how many ' . $own . ' are in one ' . TelegramText::e($reader->innerLabel($line)) . '? Type just the number, like 10.'],
                 default => [$n . ' pack ', $name . ': how many ' . $own . ' are in one ' . TelegramText::e($line['unit'] !== '' ? $line['unit'] : 'pack') . '? Type just the number, like 24.'],
@@ -702,12 +784,13 @@ class TelegramBills
 
         // Asked again at the press: an item may have been switched off since the card was sent.
         $review = $reader->review($bill, $mayAdd);
-        if ($review['blocking'] !== [] || $review['ask_packs'] !== [] || $review['ask_units'] !== [] || $review['price_off'] !== [] || $review['same_bill'] !== []) {
+        if ($review['blocking'] !== [] || $review['ask_packs'] !== [] || $review['ask_units'] !== [] || $review['price_off'] !== [] || $review['same_bill'] !== [] || ($review['size_off'] ?? []) !== []) {
             $this->client->answerCallback($bot, $callbackId, match (true) {
                 $review['blocking'] !== [] => 'Not yet: ' . $review['blocking'][0],
                 $review['same_bill'] !== [] => 'This may already be entered. Check the card first.',
                 $review['ask_units'] !== [] => 'Say what the new item is counted in first.',
                 $review['ask_packs'] !== [] => 'Say how many are in one pack first.',
+                ($review['size_off'] ?? []) !== [] => 'Say which size is right first.',
                 default => 'Check the prices marked on the card first.',
             }, true);
 

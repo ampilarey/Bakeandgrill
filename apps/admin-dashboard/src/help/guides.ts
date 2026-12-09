@@ -1126,6 +1126,7 @@ export const GUIDES: Guide[] = [
       'Want to look every order over before the stock moves? Purchasing → Settings → 7 · Reading bills → Approve on the staff bot makes → A draft. Approve then saves a draft you receive under Purchasing → Orders.',
       'Bought by the bundle, carton or case? The pack is set up from the bill. If the bill does not say how many are in one, the bot asks: tap the button and send the number.',
       'When a figure was hard to read or the lines do not add up, the bot says so. Fix it there (Fix something, the item, then It is right as read) or tap Open in Admin. The bill waits under Purchasing → Orders → Bills to check.',
+      'When the bill says a different size than your pack (a 10 kg bag against a pack set to 9000 g), the bot asks which is right in one tap. If your pack is wrong, change it in Inventory: the item\'s pencil, then Brands and packs.',
       'Adding a new product needs the permission to manage inventory. Without it, a bill with a new product goes to Admin.',
       'Remove takes the bill off the list. Nothing is entered from it.',
       'Only someone who may enter purchases can send bills or approve them.',

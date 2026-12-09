@@ -1466,6 +1466,17 @@ minimum writing"). Fix something → The date opens `TelegramBills::datePicker()
 before as buttons, This month, Last month, and Another month or year (year, then month, then day), never a day that has
 not come; the pick goes through `BillFix` as `date YYYY-MM-DD`. A new thing to fix on a bill that has a small set of
 answers is buttons; typing is for a name or a number only.
+**The bill's own size is checked against the item's pack** (owner, 2026-12-09, a MU Store receipt for "Garlic Fresh White
+10kg Bag", qty 1, 490.00: the card said "1 gab of 10kg = 9000 g" because the garlic's pack of that name was set to 9000 g,
+"Still something is v wrong"). `BillReader::stated()` reads what one of the line's unit holds as the bill spells it: the
+reader's `each_size` / `each_unit`, else a single weight or volume in the bill's words ("10kg", "10Kg"; never a carton like
+"24X340 GM"), when it turns into the item's own unit; `how()` uses it when nothing else knows. `sizeOff()` holds it against
+what the bot would put on the shelf (a pack, a typed size) and `review()` lists `size_off` when they differ by more than 2%:
+the card says "the bill says one bag is 10 kg, but your pack is set to 9000 g. Which is right?" with two buttons (`pbz`):
+the bill (`useStated()`: the line is written again in the bill's unit, 10 kg at 49.00, so no pack stands between) or my
+pack (`size_ok`). Fix something → an item offers As the bill says: 10 kg each (`stated`) and Unit is buttons
+(`unitChoices()`, `pbq`: the own unit, the weights or volumes that turn into it, the item's packs with their size; Another
+unit: type it is the old box). The item's pack itself is changed in Inventory (Edit → Brands and packs), never from a tap.
 
 **An item's other names** (owner, 2026-12-05, of "Kundi Big" on a bakery's receipt for bread crumbs: "some shops use local
 name or their own name… is it possible to add other names to each inventory item?"). It is the memory bills already taught

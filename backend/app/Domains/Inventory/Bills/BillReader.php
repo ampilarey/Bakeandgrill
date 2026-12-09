@@ -180,7 +180,7 @@ class BillReader
      */
     public function review(PurchaseBill $bill, bool $mayAddItems = false): array
     {
-        $out = ['blocking' => [], 'new_items' => [], 'new_packs' => [], 'ask_packs' => [], 'ask_units' => [], 'price_off' => [], 'same_bill' => []];
+        $out = ['blocking' => [], 'new_items' => [], 'new_packs' => [], 'ask_packs' => [], 'ask_units' => [], 'price_off' => [], 'same_bill' => [], 'size_off' => []];
         $data = $this->present($bill)['data'];
         if (!is_array($data) || $bill->status !== PurchaseBill::READY) {
             $out['blocking'][] = 'It has not been read.';
@@ -228,6 +228,9 @@ class BillReader
                 && (empty($line['item']) || $this->packFor($line) === null)) {
                 $out[$this->unitsIn($line) !== null ? 'new_packs' : 'ask_packs'][] = $i;
             }
+            if ($this->sizeOff($line) !== null) {
+                $out['size_off'][] = $i;
+            }
             if (empty($data['prices_ok']) && ($line['check']['price_off'] ?? null) !== null) {
                 $out['price_off'][] = $i;
             }
@@ -250,7 +253,8 @@ class BillReader
     public function ready(array $review): bool
     {
         return $review['blocking'] === [] && $review['new_items'] === [] && $review['new_packs'] === [] && $review['ask_packs'] === []
-            && ($review['ask_units'] ?? []) === [] && ($review['price_off'] ?? []) === [] && ($review['same_bill'] ?? []) === [];
+            && ($review['ask_units'] ?? []) === [] && ($review['price_off'] ?? []) === [] && ($review['same_bill'] ?? []) === []
+            && ($review['size_off'] ?? []) === [];
     }
 
     /** Spellings of one counting unit: a bill's "BTL" is the item's "bottle". */
@@ -327,6 +331,138 @@ class BillReader
         $bill->forceFill(['data' => $data])->save();
 
         return true;
+    }
+
+    /**
+     * What one of the line's unit holds as the bill itself spells it, as [count, unit]: [10, 'kg'] for
+     * "Garlic Fresh White 10kg Bag", from the reader's make-up or from a weight or volume written in the
+     * bill's words. Only when it turns into the item's own unit; null when the bill says nothing clear
+     * ("24X340 GM" is a carton, left to sized()).
+     *
+     * @return array{0: float, 1: string}|null
+     */
+    public function stated(array $line): ?array
+    {
+        $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? $line['new_unit'] ?? '')));
+        if ($own === '' || MetricUnits::canon($own) === null) {
+            return null;
+        }
+        $size = (float) ($line['each_size'] ?? 0);
+        $eu = MetricUnits::canon((string) ($line['each_unit'] ?? ''));
+        if ($size > 0 && $eu !== null && MetricUnits::factor($eu, $own) !== null) {
+            return [round(max((float) ($line['inner_per_unit'] ?? 0), 1.0) * $size, 4), $eu];
+        }
+        $text = (string) ($line['name'] ?? '');
+        if (preg_match('/\d\s*[x×*]\s*\d/iu', $text)) {
+            return null;
+        }
+        preg_match_all('/(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|kilograms?|grams?|gms?|grm|gr|g|litres?|liters?|ltrs?|lts?|l|mls?)(?![a-z])/iu', $text, $hits, PREG_SET_ORDER);
+        $found = null;
+        foreach ($hits as $hit) {
+            $unit = MetricUnits::canon($hit[2]);
+            $value = (float) str_replace(',', '.', $hit[1]);
+            $factor = MetricUnits::factor($unit, $own);
+            if ($unit === null || $factor === null || $value <= 0) {
+                continue;
+            }
+            $inOwn = $value * $factor;
+            // Two different sizes in one wording: not clear, so not used.
+            if ($found !== null && abs($found[2] - $inOwn) > 0.001 * $inOwn) {
+                return null;
+            }
+            $found ??= [$value, $unit, $inOwn];
+        }
+
+        return $found === null ? null : [$found[0], $found[1]];
+    }
+
+    /**
+     * The bill's own size for one of the line's unit, in the item's unit, when what the bot would put on
+     * the shelf differs from it (owner, 2026-12-09: a 10 kg bag of garlic went in as 9000 g because the
+     * item's pack of that name said 9000). Null when they agree or the bill says nothing.
+     */
+    public function sizeOff(array $line): ?float
+    {
+        if (!empty($line['size_ok']) || ($line['unit'] ?? '') === '' || MetricUnits::canon((string) $line['unit']) !== null) {
+            return null;
+        }
+        $stated = $this->stated($line);
+        if ($stated === null) {
+            return null;
+        }
+        $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? $line['new_unit'] ?? '')));
+        $inOwn = $stated[0] * (float) MetricUnits::factor($stated[1], $own);
+        [$per] = $this->how($line);
+
+        return $per !== null && $inOwn > 0 && abs($per - $inOwn) > 0.02 * $inOwn ? $inOwn : null;
+    }
+
+    /**
+     * Take the bill's size: the line is written again in the bill's weight or volume (1 bag of 10 kg is
+     * 10 kg at 49.00), so no pack stands between the bill and the shelf. A line already in a weight or a
+     * volume counts as one pack.
+     */
+    public function useStated(PurchaseBill $bill, int $i): bool
+    {
+        $data = $bill->data;
+        $line = $this->present($bill)['data']['lines'][$i] ?? null;
+        $stated = $line === null ? null : $this->stated($line);
+        if ($stated === null || !isset($data['lines'][$i])) {
+            return false;
+        }
+        $packs = MetricUnits::canon((string) $data['lines'][$i]['unit']) !== null ? 1.0 : max((float) $data['lines'][$i]['quantity'], 0.0001);
+        $quantity = round($packs * $stated[0], 4);
+        $data['lines'][$i]['quantity'] = $quantity;
+        $data['lines'][$i]['unit'] = $stated[1];
+        $data['lines'][$i]['unit_price'] = round((float) $data['lines'][$i]['amount'] / $quantity, 4);
+        $data['lines'][$i]['pack_size'] = 0.0;
+        $data['lines'][$i]['pack_ok'] = false;
+        $data['lines'][$i]['size_ok'] = true;
+        $data['prices_ok'] = false;
+        $bill->forceFill(['data' => $data])->save();
+
+        return true;
+    }
+
+    /** The person says the item's own pack is right and the bill's size is not. */
+    public function keepPack(PurchaseBill $bill, int $i): void
+    {
+        $data = $bill->data;
+        if (isset($data['lines'][$i])) {
+            $data['lines'][$i]['size_ok'] = true;
+            $bill->forceFill(['data' => $data])->save();
+        }
+    }
+
+    /**
+     * The units a line may be in, as buttons (owner, 2026-12-09: "Always minimum writing"): the item's own
+     * unit, the weights or volumes that turn into it, and the item's packs. Worked out the same way on
+     * the press, so a button names its unit by its place.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public function unitChoices(array $line): array
+    {
+        $own = mb_strtolower(trim((string) ($line['item']['unit'] ?? $line['new_unit'] ?? '')));
+        $out = [];
+        if ($own !== '') {
+            $out[] = ['label' => $own, 'value' => 'own'];
+        }
+        foreach (array_keys(MetricUnits::others($own)) as $unit) {
+            $out[] = ['label' => $unit, 'value' => $unit];
+        }
+        if (!empty($line['item']['id'])) {
+            $packs = \App\Models\InventoryPurchaseUnit::query()->where('inventory_item_id', $line['item']['id'])
+                ->orderBy('id')->limit(6)->get(['name', 'base_units']);
+            foreach ($packs as $pack) {
+                $name = mb_strtolower(trim((string) $pack->name));
+                if ($name !== '' && $name !== $own) {
+                    $out[] = ['label' => $name . ' (' . rtrim(rtrim(number_format((float) $pack->base_units, 3, '.', ''), '0'), '.') . ' ' . $own . ')', 'value' => $name];
+                }
+            }
+        }
+
+        return $out;
     }
 
     public function pricesChecked(PurchaseBill $bill): void
@@ -670,6 +806,10 @@ class BillReader
         $sized = $this->sized($line, $own);
         if ($sized !== null) {
             return [$sized, 'sized'];
+        }
+        $stated = $this->stated($line);
+        if ($stated !== null) {
+            return [$stated[0] * (float) MetricUnits::factor($stated[1], $own), 'sized'];
         }
 
         // The reader's own pack size counts only when the bill did not spell the pack out in another unit.
