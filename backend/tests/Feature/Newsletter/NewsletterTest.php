@@ -6,6 +6,7 @@ namespace Tests\Feature\Newsletter;
 
 use App\Domains\Customers\Support\MessageChoices;
 use App\Domains\Newsletter\Newsletter;
+use App\Domains\Newsletter\SignupGuard;
 use App\Domains\Permissions\PermissionCatalogSync;
 use App\Jobs\SendNewsletterBatch;
 use App\Mail\NewsletterConfirmMail;
@@ -31,9 +32,59 @@ class NewsletterTest extends TestCase
         Mail::fake();
     }
 
+    /** What a person's browser sends with the form: the page's stamp, a few seconds old, and its proof. */
+    private function person(int $secondsAgo = 5): array
+    {
+        $this->travel(-$secondsAgo)->seconds();
+        $stamp = SignupGuard::stamp();
+        $this->travelBack();
+
+        return ['nl_k' => $stamp, 'nl_p' => SignupGuard::proofFor($stamp)];
+    }
+
+    public function test_a_bot_gets_the_usual_answer_and_nothing_else(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        // No stamp at all, a stamp with no proof, a form sent the moment the page came, a stamp used twice.
+        $this->post('/newsletter/subscribe', ['email' => 'a@example.com'])->assertRedirect()->assertSessionHas('newsletter_status');
+        $stamp = $this->person()['nl_k'];
+        $this->post('/newsletter/subscribe', ['email' => 'b@example.com', 'nl_k' => $stamp])->assertRedirect();
+        $this->post('/newsletter/subscribe', ['email' => 'c@example.com'] + $this->person(0))->assertRedirect();
+        $this->assertSame(0, NewsletterSubscriber::query()->count());
+        Mail::assertNothingSent();
+
+        $this->get('/contact')->assertOk()->assertSee('name="nl_k"', false)->assertSee('name="nl_p"', false);
+
+        $once = $this->person();
+        $this->post('/newsletter/subscribe', ['email' => 'd@example.com'] + $once)->assertRedirect();
+        $this->post('/newsletter/subscribe', ['email' => 'e@example.com'] + $once)->assertRedirect();
+        $this->assertSame(['d@example.com'], NewsletterSubscriber::query()->pluck('email')->all());
+
+        // The same address typed again the same day gets no second email.
+        $this->post('/newsletter/subscribe', ['email' => 'd@example.com'] + $this->person())->assertRedirect();
+        Mail::assertSent(NewsletterConfirmMail::class, 1);
+    }
+
+    public function test_sign_ups_nobody_confirmed_are_forgotten(): void
+    {
+        $mk = fn (string $email, array $more = []) => NewsletterSubscriber::query()->forceCreate(['email' => $email, 'token' => md5($email) . md5($email), 'source' => 'website'] + $more);
+        $mk('old@example.com', ['created_at' => now()->subDays(8)]);
+        $mk('new@example.com');
+        $mk('real@example.com', ['confirmed_at' => now(), 'created_at' => now()->subDays(30)]);
+        $mk('stopped@example.com', ['unsubscribed_at' => now(), 'created_at' => now()->subDays(30)]);
+
+        $this->artisan('newsletter:prune-unconfirmed')->assertSuccessful();
+        $this->assertSame(['new@example.com', 'real@example.com', 'stopped@example.com'], NewsletterSubscriber::query()->orderBy('email')->pluck('email')->all());
+
+        Sanctum::actingAs($this->makeOwner(), ['staff']);
+        $this->getJson('/api/admin/newsletter/subscribers?state=unconfirmed')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('meta.unconfirmed', 1);
+        $this->deleteJson('/api/admin/newsletter/subscribers/unconfirmed')->assertOk()->assertJsonPath('removed', 1);
+        $this->assertSame(['real@example.com', 'stopped@example.com'], NewsletterSubscriber::query()->orderBy('email')->pluck('email')->all());
+    }
+
     public function test_sign_up_is_double_opt_in(): void
     {
-        $this->post('/newsletter/subscribe', ['email' => 'Aisha@Example.com'])->assertRedirect();
+        $this->post('/newsletter/subscribe', ['email' => 'Aisha@Example.com'] + $this->person())->assertRedirect();
         $sub = NewsletterSubscriber::query()->firstOrFail();
         $this->assertSame('aisha@example.com', $sub->email);
         $this->assertNull($sub->confirmed_at);

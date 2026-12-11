@@ -15,7 +15,9 @@ use App\Models\NewsletterIssue;
 use App\Models\NewsletterSubscriber;
 use App\Models\Promotion;
 use App\Services\SpecialPricingService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -52,11 +54,26 @@ final class Newsletter
             $sub->confirmed_at = null;
         }
         $sub->save();
-        if ($sub->confirmed_at === null) {
+        // One confirm email an address a day, however often it is typed in.
+        if ($sub->confirmed_at === null && Cache::add('newsletter-confirm:' . sha1($email), 1, now()->addDay())) {
             Mail::to($email)->send(new NewsletterConfirmMail($sub));
         }
 
         return $sub;
+    }
+
+    /** Sign-ups nobody confirmed: never an address that stopped or bounced (those stay blocked). */
+    public static function unconfirmed(): Builder
+    {
+        return NewsletterSubscriber::query()->whereNull('confirmed_at')->whereNull('unsubscribed_at')->whereNull('bounced_at');
+    }
+
+    /** Removes sign-ups never confirmed: all of them, or those older than a number of days. */
+    public function removeUnconfirmed(?int $olderThanDays = null): int
+    {
+        return (int) self::unconfirmed()
+            ->when($olderThanDays !== null, fn ($q) => $q->where('created_at', '<', now()->subDays((int) $olderThanDays)))
+            ->delete();
     }
 
     public function confirm(string $token): ?NewsletterSubscriber

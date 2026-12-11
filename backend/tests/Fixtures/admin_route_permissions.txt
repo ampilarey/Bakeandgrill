@@ -352,12 +352,12 @@ backend/routes/domains/staff.php:348:labels.manage
 backend/routes/domains/staff.php:352:newsletter.manage
 backend/routes/domains/staff.php:353:finance.invoices
 backend/routes/domains/staff.php:357:newsletter.manage
-backend/routes/domains/staff.php:371:website.manage
-backend/routes/domains/staff.php:377:website.manage
-backend/routes/domains/staff.php:380:website.manage
-backend/routes/domains/staff.php:383:website.manage
+backend/routes/domains/staff.php:372:website.manage
+backend/routes/domains/staff.php:378:website.manage
+backend/routes/domains/staff.php:381:website.manage
+backend/routes/domains/staff.php:384:website.manage
 backend/routes/domains/staff.php:38:pos.ring_sales
-backend/routes/domains/staff.php:394:website.manage
+backend/routes/domains/staff.php:395:website.manage
 backend/routes/domains/staff.php:44:menu.manage
 backend/routes/domains/staff.php:50:settings.update
 backend/routes/domains/staff.php:69:service_availability.view

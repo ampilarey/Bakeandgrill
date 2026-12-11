@@ -1209,7 +1209,15 @@ DSN or spam complaint (`App\Domains\Newsletter\Bounces::parse()`); a hard bounce
 ones set `newsletter_subscribers.bounced_at` and the address leaves `audience()`, a complaint
 unsubscribes, and an SMTP refusal while sending (`fromSendError`, 450/452/55x only) counts the
 same with the delivery marked `bounced`. Only list addresses are touched; confirming again clears
-it. `NewsletterTest`, `NewsletterBouncesTest`.
+it. **Bots in the sign-up box** (owner, 2026-12-11: 44 strangers' addresses in one day, one confirm email refused
+by Gmail): `App\Domains\Newsletter\SignupGuard`. The footer form carries a stamp (`nl_k`, the time it was drawn, encrypted)
+and the page's script copies it, turned round, into `nl_p` once a person touches the form; a sign-up passes only with both,
+a stamp 3 seconds to a day old and never used before, and one that fails gets the usual answer with no row and no email.
+One confirm email an address a day (`Newsletter::subscribe`, by cache). Sign-ups never confirmed
+(`Newsletter::unconfirmed()`: not stopped, not bounced) are removed after 7 days by `newsletter:prune-unconfirmed` (04:45),
+and Subscribers has All / Confirmed / Not confirmed and Remove all not confirmed
+(`DELETE /admin/newsletter/subscribers/unconfirmed`). A new public form that emails a typed address gets the same guard.
+`NewsletterTest`, `NewsletterBouncesTest`, `NewsletterPage.test.tsx`.
 
 ## POS order type colours
 

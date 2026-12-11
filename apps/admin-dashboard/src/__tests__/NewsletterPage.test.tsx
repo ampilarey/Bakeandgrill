@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import NewsletterPage from '../pages/NewsletterPage';
-import { fetchNewsletterIssue, fetchNewsletterIssues, saveNewsletterIssue } from '../api';
+import { fetchNewsletterIssue, fetchNewsletterIssues, fetchNewsletterSubscribers, removeUnconfirmedNewsletterSubscribers, saveNewsletterIssue } from '../api';
 
 vi.mock('../api', () => ({
   fetchNewsletterIssues: vi.fn(),
@@ -9,6 +9,7 @@ vi.mock('../api', () => ({
   fetchNewsletterPreview: vi.fn().mockResolvedValue(new Blob(['<p>x</p>'])),
   fetchNewsletterSubscribers: vi.fn().mockResolvedValue({ data: [], meta: { current_page: 1, last_page: 1, total: 0 } }),
   downloadNewsletterSubscribers: vi.fn(),
+  removeUnconfirmedNewsletterSubscribers: vi.fn(),
   fetchPromotions: vi.fn().mockResolvedValue({ data: [] }),
   saveNewsletterIssue: vi.fn(),
   sendNewsletter: vi.fn(),
@@ -39,5 +40,20 @@ describe('NewsletterPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveNewsletterIssue).toHaveBeenCalledWith(null, expect.objectContaining({ subject_en: 'October news' })));
     expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  });
+
+  it('filters the subscribers and clears the ones never confirmed', async () => {
+    const row = { id: 1, email: 'bot@example.com', locale: 'en', source: 'website', confirmed_at: null, unsubscribed_at: null, created_at: '' };
+    vi.mocked(fetchNewsletterSubscribers).mockResolvedValue({ data: [row], meta: { current_page: 1, last_page: 1, total: 1, unconfirmed: 1 } });
+    vi.mocked(removeUnconfirmedNewsletterSubscribers).mockResolvedValue({ removed: 1 });
+    render(<NewsletterPage />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Subscribers' }));
+    expect(await screen.findByTestId('newsletter-unconfirmed')).toHaveTextContent('1 not confirmed');
+    fireEvent.click(screen.getByRole('button', { name: 'Not confirmed' }));
+    await waitFor(() => expect(fetchNewsletterSubscribers).toHaveBeenLastCalledWith('', 1, 'unconfirmed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all not confirmed' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(removeUnconfirmedNewsletterSubscribers).toHaveBeenCalled());
+    expect(await screen.findByText('Removed 1.')).toBeInTheDocument();
   });
 });

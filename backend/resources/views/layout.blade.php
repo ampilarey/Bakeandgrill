@@ -2048,10 +2048,21 @@
                     <input id="footer-newsletter-email" type="email" name="email" required maxlength="190" placeholder="you@example.com" autocomplete="email">
                     <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" class="footer-newsletter-hp">
                     <input type="hidden" name="locale" value="{{ app()->getLocale() === 'dv' ? 'dv' : 'en' }}">
+                    {{-- Bots: the page's script copies the stamp, turned round, once a person touches the box (SignupGuard). --}}
+                    <input type="hidden" name="nl_k" value="{{ \App\Domains\Newsletter\SignupGuard::stamp() }}">
+                    <input type="hidden" name="nl_p" value="">
                     <button type="submit">{{ __('Sign up') }}</button>
                 </div>
                 @if(session('newsletter_status'))<p class="footer-newsletter-note" role="status">{{ session('newsletter_status') }}</p>@endif
             </form>
+            <script nonce="{{ csp_nonce() }}">
+            (function () {
+                var f = document.querySelector('.footer-newsletter');
+                if (!f) return;
+                var prove = function () { f.elements.nl_p.value = f.elements.nl_k.value.split('').reverse().join(''); };
+                ['focusin', 'input', 'pointerdown', 'keydown'].forEach(function (e) { f.addEventListener(e, prove, { passive: true }); });
+            })();
+            </script>
         </div>
         <div class="footer-col footer-col--hours" data-footer-hours>
             <h4>{{ $footerHoursHeading }}</h4>

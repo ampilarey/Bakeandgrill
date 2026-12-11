@@ -5,8 +5,8 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { Btn, Card, ConfirmDialog, EmptyState, Input, Pagination, TabScrollRow, useConfirmDialog } from '../components/SharedUI';
 import {
   downloadNewsletterSubscribers, fetchNewsletterIssue, fetchNewsletterIssues, fetchNewsletterPreview, fetchNewsletterSubscribers,
-  fetchPromotions, retryNewsletter, saveNewsletterIssue, sendNewsletter, sendNewsletterTest,
-  type NewsletterDraft, type NewsletterIssue, type NewsletterIssueSummary, type NewsletterSubscriberRow, type Promotion,
+  fetchPromotions, removeUnconfirmedNewsletterSubscribers, retryNewsletter, saveNewsletterIssue, sendNewsletter, sendNewsletterTest,
+  type NewsletterDraft, type NewsletterIssue, type NewsletterIssueSummary, type NewsletterSubscriberRow, type NewsletterSubscriberState, type Promotion,
 } from '../api';
 import { inputFont } from '../utils/cssVars';
 
@@ -204,8 +204,21 @@ function Subscribers() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<NewsletterSubscriberRow[]>([]);
-  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
-  useEffect(() => { fetchNewsletterSubscribers(q, page).then((r) => { setRows(r.data); setMeta(r.meta); }).catch(() => {}); }, [q, page]);
+  const [state, setState] = useState<NewsletterSubscriberState>('');
+  const [meta, setMeta] = useState<{ current_page: number; last_page: number; total: number; unconfirmed?: number }>({ current_page: 1, last_page: 1, total: 0 });
+  const [note, setNote] = useState('');
+  const { state: dlg, ask, close } = useConfirmDialog();
+  const load = () => fetchNewsletterSubscribers(q, page, state).then((r) => { setRows(r.data); setMeta(r.meta); }).catch(() => {});
+  useEffect(() => { void load(); }, [q, page, state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waiting = meta.unconfirmed ?? 0;
+  const clear = () => ask({
+    title: 'Remove sign-ups not confirmed?',
+    message: `${waiting} ${waiting === 1 ? 'address was' : 'addresses were'} typed into the website's box and never confirmed. They get no newsletter either way. Anyone real can sign up again.`,
+    confirmLabel: 'Remove', danger: true,
+    onConfirm: () => void removeUnconfirmedNewsletterSubscribers()
+      .then((r) => { setNote(`Removed ${r.removed}.`); setPage(1); return load(); })
+      .catch(() => setNote('Could not remove them. Try again.')),
+  });
   const download = async () => {
     const blob = await downloadNewsletterSubscribers();
     const url = URL.createObjectURL(blob);
@@ -219,7 +232,21 @@ function Subscribers() {
         <div style={{ flex: '1 1 220px' }}><Input label="Search" value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Email" /></div>
         <Btn variant="secondary" onClick={() => void download()}>Download CSV</Btn>
       </div>
+      <TabScrollRow fit style={{ gap: 6, marginBottom: 8 }} role="group" aria-label="Show">
+        {([['', 'All'], ['confirmed', 'Confirmed'], ['unconfirmed', 'Not confirmed']] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={state === k} style={chip(state === k)} onClick={() => { setState(k); setPage(1); }}>{label}</button>
+        ))}
+      </TabScrollRow>
       <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--color-text-secondary)' }}>{meta.total} addresses</p>
+      {waiting > 0 && (
+        <div data-testid="newsletter-unconfirmed" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 10px', padding: 10, borderRadius: 10, background: 'var(--color-bg)', border: '1px solid var(--color-border-light)' }}>
+          <p style={{ margin: 0, flex: '1 1 220px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+            {waiting} not confirmed. Nothing is sent to them, and they are removed by themselves after 7 days.
+          </p>
+          <Btn small variant="danger-outline" onClick={clear}>Remove all not confirmed</Btn>
+        </div>
+      )}
+      {note && <p role="status" style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--color-success)' }}>{note}</p>}
       {rows.length === 0 ? <EmptyState message="No subscribers yet." /> : (
         <div className="table-scroll">
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -240,6 +267,7 @@ function Subscribers() {
         </div>
       )}
       <Pagination page={page} totalPages={meta.last_page} onChange={setPage} />
+      <ConfirmDialog state={dlg} close={close} />
     </Card>
   );
 }

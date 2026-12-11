@@ -368,6 +368,13 @@ Schedule::command('visits:prune')
     ->onFailure($alertOnFailure('visits:prune'))
     ->after($trackSuccess('visits:prune'));
 
+// Newsletter sign-ups nobody confirmed within a week are forgotten (a bot's or a mistyped address; 2026-12-11).
+Schedule::command('newsletter:prune-unconfirmed')
+    ->dailyAt('04:45')
+    ->withoutOverlapping()
+    ->onFailure($alertOnFailure('newsletter:prune-unconfirmed'))
+    ->after($trackSuccess('newsletter:prune-unconfirmed'));
+
 // Social Hub: the week in one SMS, Monday morning (on by default; silent when empty)
 Schedule::command('social:weekly-digest')
     ->weeklyOn(1, '09:20')

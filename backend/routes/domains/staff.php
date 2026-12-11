@@ -365,6 +365,7 @@ if (routes_domain_section_is('staff', 'admin') && !routes_domain_loaded('staff.a
         Route::post('/issues/{id}/retry', [App\Http\Controllers\Api\AdminNewsletterController::class, 'retry'])->whereNumber('id');
         Route::get('/subscribers', [App\Http\Controllers\Api\AdminNewsletterController::class, 'subscribers']);
         Route::get('/subscribers.csv', [App\Http\Controllers\Api\AdminNewsletterController::class, 'csv']);
+        Route::delete('/subscribers/unconfirmed', [App\Http\Controllers\Api\AdminNewsletterController::class, 'removeUnconfirmed']);
     });
 
     // Website → Feeds: the catalogue feed links and a new secret (feature 11).

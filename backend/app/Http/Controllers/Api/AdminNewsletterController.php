@@ -94,8 +94,11 @@ class AdminNewsletterController extends Controller
     public function subscribers(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
+        $state = (string) $request->query('state', '');
         $page = NewsletterSubscriber::query()
             ->when($q !== '', fn ($w) => $w->where('email', 'like', '%' . $q . '%'))
+            ->when($state === 'confirmed', fn ($w) => $w->whereNotNull('confirmed_at'))
+            ->when($state === 'unconfirmed', fn ($w) => $w->whereNull('confirmed_at')->whereNull('unsubscribed_at')->whereNull('bounced_at'))
             ->orderByDesc('id')->paginate(50);
 
         return response()->json([
@@ -104,8 +107,14 @@ class AdminNewsletterController extends Controller
                 'confirmed_at' => $s->confirmed_at, 'unsubscribed_at' => $s->unsubscribed_at, 'created_at' => $s->created_at,
                 'bounced_at' => $s->bounced_at, 'bounce_count' => $s->bounce_count, 'bounce_reason' => $s->bounce_reason,
             ])->values(),
-            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'unconfirmed' => Newsletter::unconfirmed()->count()],
         ]);
+    }
+
+    /** DELETE /admin/newsletter/subscribers/unconfirmed: clears sign-ups nobody confirmed. */
+    public function removeUnconfirmed(): JsonResponse
+    {
+        return response()->json(['removed' => $this->newsletter->removeUnconfirmed()]);
     }
 
     public function csv(): StreamedResponse

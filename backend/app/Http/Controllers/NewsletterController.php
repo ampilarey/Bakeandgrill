@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domains\Newsletter\Newsletter;
+use App\Domains\Newsletter\SignupGuard;
 use App\Models\Customer;
 use App\Models\NewsletterSubscriber;
 use Illuminate\Http\JsonResponse;
@@ -26,9 +27,14 @@ class NewsletterController extends Controller
             'locale' => ['nullable', 'in:en,dv'],
             'source' => ['nullable', 'in:website,order_app'],
             'website' => ['nullable', 'max:0'], // honeypot
+            'nl_k' => ['nullable', 'string'],
+            'nl_p' => ['nullable', 'string'],
         ]);
         $customer = $request->user('customer') ?? ($request->user() instanceof Customer ? $request->user() : null);
-        $this->newsletter->subscribe($validated['email'], $validated['locale'] ?? app()->getLocale(), $validated['source'] ?? 'website', $customer);
+        // A bot gets the usual answer and nothing else: no row, no email (SignupGuard).
+        if (SignupGuard::passes($request)) {
+            $this->newsletter->subscribe($validated['email'], $validated['locale'] ?? app()->getLocale(), $validated['source'] ?? 'website', $customer);
+        }
         $message = 'Check your email: we sent a link to confirm. Nothing comes until you click it.';
 
         return $request->expectsJson()

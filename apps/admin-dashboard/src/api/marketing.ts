@@ -633,8 +633,13 @@ export async function retryNewsletter(id: number): Promise<{ queued: number }> {
   return req(`/admin/newsletter/issues/${id}/retry`, { method: 'POST' });
 }
 export type NewsletterSubscriberRow = { id: number; email: string; locale: string; source: string; confirmed_at: string | null; unsubscribed_at: string | null; created_at: string; bounced_at?: string | null; bounce_count?: number; bounce_reason?: string | null };
-export async function fetchNewsletterSubscribers(q: string, page = 1): Promise<{ data: NewsletterSubscriberRow[]; meta: { current_page: number; last_page: number; total: number } }> {
-  return req(`/admin/newsletter/subscribers?${new URLSearchParams({ q, page: String(page) })}`);
+export type NewsletterSubscriberState = '' | 'confirmed' | 'unconfirmed';
+export async function fetchNewsletterSubscribers(q: string, page = 1, state: NewsletterSubscriberState = ''): Promise<{ data: NewsletterSubscriberRow[]; meta: { current_page: number; last_page: number; total: number; unconfirmed?: number } }> {
+  return req(`/admin/newsletter/subscribers?${new URLSearchParams({ q, page: String(page), state })}`);
+}
+/** Clears every sign-up nobody confirmed (a bot's or a mistyped address). */
+export async function removeUnconfirmedNewsletterSubscribers(): Promise<{ removed: number }> {
+  return req('/admin/newsletter/subscribers/unconfirmed', { method: 'DELETE' });
 }
 export async function downloadNewsletterSubscribers(): Promise<Blob> {
   return requestBlob('/admin/newsletter/subscribers.csv');

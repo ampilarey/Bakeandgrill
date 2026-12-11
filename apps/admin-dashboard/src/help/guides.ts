@@ -263,6 +263,24 @@ export const GUIDES: Guide[] = [
     words: 'new customer add create credit limit approve account terms no phone without mobile number email',
   },
   {
+    id: 'newsletter-unknown-addresses',
+    page: '/customers',
+    title: 'Clear newsletter sign-ups I do not recognise',
+    open: { to: '/customers', label: 'Open Customers' },
+    steps: [
+      'Open Customers and tap the Newsletter tab, then Subscribers.',
+      'Tap Not confirmed to see the addresses that never clicked the link in their email.',
+      'Tap Remove all not confirmed, then Remove.',
+    ],
+    notes: [
+      'Anyone can type an email into the box at the bottom of the website, and bots do. An address gets a newsletter only after its owner clicks the confirm link, so a Not yet address was never sent one.',
+      'Sign-ups not confirmed are removed by themselves after 7 days.',
+      'The website now drops a sign-up that a bot sends, and sends one confirm email an address a day.',
+      'A real person removed by mistake can sign up again.',
+    ],
+    words: 'newsletter subscribers unknown emails spam bot not confirmed remove delete strangers bounce undelivered',
+  },
+  {
     id: 'credit-repayments',
     page: '/customers',
     title: 'See who paid their credit account, and how',
