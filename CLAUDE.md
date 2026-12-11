@@ -2399,6 +2399,16 @@ stage over `TicketTimes::MAX_MINUTES` (12 h) is a ticket closed long after and i
 counted. A new stamp on an order goes into `OrderTimeline` (and `stamps()` if a stage reads it).
 `TicketTimesTest`, `TicketTimeline.test.tsx`, `TicketTimesReport.test.tsx`.
 
+## A customer is added from Admin too
+
+Owner, 2026-12-11 ("How to add a customer in admin and set credit limit to him" → "I need it from admin also"). Customers →
+**+ Add customer** (`AddCustomerModal.tsx`, shown with `customers.create`): phone, name and, for someone with
+`customers.credit.manage`, an optional Credit limit (MVR) with its payment terms. It adds nothing on the server: the customer
+is made by the till's own `POST /customers/quick` and the limit approved by the Credit section's own
+`PATCH /admin/customers/{id}/credit` (`approve`), then the customer's 360 opens. A number already on file is opened and its
+credit never changed from this form; a limit the server refuses (above the maximum) leaves the customer added and says so.
+Never a second way to make a customer or approve credit. `AddCustomerModal.test.tsx`.
+
 ## Finding an order by its day and amount
 
 Owner, 2026-11-28 (a customer asked for a bill from another day, with no name or number on the order: "there is no

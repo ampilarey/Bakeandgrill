@@ -12,6 +12,7 @@ import {
   ConfirmDialog, useConfirmDialog, InlineIcon,
 } from '../components/SharedUI';
 import { SortFilterHead, SortFilterPanel, useSortFilter } from '../components/TableControls';
+import { AddCustomerModal } from '../components/AddCustomerModal';
 import { CustomerCreditSection } from '../components/CustomerCreditSection';
 import { Customer360Drawer, BADGE_MAP } from '../components/Customer360Drawer';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -126,7 +127,9 @@ export function CustomersPage() {
   const [mergeError, setMergeError] = useState('');
 
   const { state: dlg, ask, close: closeDlg } = useConfirmDialog();
-  const { user: me } = useCurrentUserPermissions();
+  const { user: me, can } = useCurrentUserPermissions();
+  const [adding, setAdding] = useState(false);
+  const [addNote, setAddNote] = useState('');
   const isOwner = me?.role === 'owner';
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -377,11 +380,34 @@ export function CustomersPage() {
         title="Customers"
         subtitle={`${meta.total} registered customers`}
         action={
-          <Link to="/customers/growth" style={{ fontSize: 14, color: 'var(--color-primary)', fontWeight: 600, textDecoration: 'none' }}>
-            Growth dashboard →
-          </Link>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            {can('customers.create') && (
+              <Btn data-testid="add-customer" onClick={() => { setAddNote(''); setAdding(true); }}>+ Add customer</Btn>
+            )}
+            <Link to="/customers/growth" style={{ fontSize: 14, color: 'var(--color-primary)', fontWeight: 600, textDecoration: 'none' }}>
+              Growth dashboard →
+            </Link>
+          </div>
         }
       />
+
+      {addNote && (
+        <p data-testid="add-customer-note" role="status" style={{ margin: 0, padding: '10px 14px', borderRadius: 10, fontSize: 13, background: 'var(--color-warning-bg)', color: 'var(--color-text)' }}>
+          {addNote}
+        </p>
+      )}
+      {adding && (
+        <AddCustomerModal
+          canCredit={can('customers.credit.manage')}
+          onClose={() => setAdding(false)}
+          onDone={(id, note) => {
+            setAdding(false);
+            setAddNote(note);
+            setView360Id(id);
+            void load(search, page, segmentFilter, activeFilter);
+          }}
+        />
+      )}
 
       <TableStateBar error={error} onRetry={() => void load(search, page, segmentFilter, activeFilter)} />
 

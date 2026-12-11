@@ -243,6 +243,25 @@ export const GUIDES: Guide[] = [
     words: 'mpos bml qr card machine transfer reconcile settlement match',
   },
   {
+    id: 'customer-add-credit',
+    page: '/customers',
+    title: 'Add a customer and give them a credit limit',
+    open: { to: '/customers', label: 'Open Customers' },
+    steps: [
+      'Open Customers and tap + Add customer.',
+      'Type the phone and the name.',
+      'To let them buy on credit, type the Credit limit (MVR) and pick the Payment terms. Leave it empty for no credit.',
+      'Tap Add customer. Their card opens so you can check it.',
+    ],
+    notes: [
+      'For someone already on the list: open them, tap View Customer 360, and in Credit fill Approve credit limit (MVR), then Approve for credit.',
+      'A number that is already a customer is opened, not changed.',
+      'The largest limit allowed is in Settings → Credit & wallet. A limit above it is set from the Credit section, with a reason.',
+      'A shop that sells for you is added under Wholesale → Add shop instead.',
+    ],
+    words: 'new customer add create credit limit approve account terms',
+  },
+  {
     id: 'credit-repayments',
     page: '/customers',
     title: 'See who paid their credit account, and how',
