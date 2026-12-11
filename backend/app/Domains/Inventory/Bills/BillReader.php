@@ -424,11 +424,134 @@ class BillReader
         return true;
     }
 
-    /** The person says the item's own pack is right and the bill's size is not. */
+    /**
+     * One rule for an item counted by weight or volume (owner, 2026-12-11, "COOKING OIL 18 LTR, Qty 1, 650.00"
+     * went in as 1 ml: "18L should be converted to ml and entered to the stock"): **the size the bill states
+     * comes first**. A line with no unit, or sold by a pack word, is written again in the bill's own weight or
+     * volume (1 × 18 l is 18 l at 36.11), so it converts to the item's unit like any other; a pack of the item
+     * that says something else is kept beside it (`pack_was`) and only pointed out. With no size on the bill, a
+     * bare quantity stands for the item's usual pack. Neither is done when the last purchase price says the
+     * line was right as read and would be wrong after. What was read is kept in `read`.
+     *
+     * @param array<string, mixed> $data
+     * @param \Illuminate\Support\Collection<int, InventoryItem> $items
+     * @return array<string, mixed>
+     */
+    private function settleSizes(array $data, $items): array
+    {
+        foreach ($data['lines'] ?? [] as $i => $line) {
+            $item = !empty($line['item_id']) ? $items->get($line['item_id']) : null;
+            if ($item === null || !empty($line['charge']) || !empty($line['size_ok']) || !empty($line['sized_from'])) {
+                continue;
+            }
+            $own = mb_strtolower(trim((string) $item->unit));
+            $unit = (string) ($line['unit'] ?? '');
+            $qty = (float) ($line['quantity'] ?? 0);
+            $amount = (float) ($line['amount'] ?? 0);
+            if (MetricUnits::canon($own) === null || MetricUnits::canon($unit) !== null || $qty <= 0) {
+                continue;
+            }
+            $probe = $line + ['item' => $item->toArray()];
+            $probe['item'] = $item->toArray();
+            [$perNow, $howNow] = $this->how($probe);
+            $last = $this->lastCost($item);
+            $off = function (?float $per) use ($last, $amount, $qty): bool {
+                if ($last === null || $per === null || $per <= 0 || $amount <= 0) {
+                    return false;
+                }
+                $ratio = ($amount / ($qty * $per)) / $last;
+
+                return $ratio >= self::PRICE_OFF || $ratio <= 1 / self::PRICE_OFF;
+            };
+            $read = ['quantity' => $qty, 'unit' => $unit, 'unit_price' => (float) ($line['unit_price'] ?? 0)];
+
+            $stated = $this->stated($probe);
+            if ($stated !== null) {
+                $inOwn = $stated[0] * (float) MetricUnits::factor($stated[1], $own);
+                $same = $perNow !== null && abs($perNow - $inOwn) <= 0.02 * $inOwn;
+                if ($same || $inOwn <= 0 || (!$off($perNow) && $off($inOwn))) {
+                    continue;
+                }
+                $quantity = round($qty * $stated[0], 4);
+                $data['lines'][$i] = array_merge($line, [
+                    'read' => $read,
+                    'pack_was' => in_array($howNow, ['pack', 'typed'], true) && $perNow !== null ? ['name' => $unit, 'size' => $perNow] : null,
+                    'sized_from' => 'bill',
+                    'sized_each' => [$stated[0], $stated[1]],
+                    'quantity' => $quantity,
+                    'unit' => $stated[1],
+                    'unit_price' => round($amount / $quantity, 4),
+                    'pack_size' => 0.0,
+                    'pack_ok' => false,
+                ]);
+
+                continue;
+            }
+            if ($unit === '' && !empty($item->usual_purchase_unit_id)) {
+                $pack = \App\Models\InventoryPurchaseUnit::query()->where('inventory_item_id', $item->id)->find($item->usual_purchase_unit_id);
+                $name = mb_strtolower(trim((string) ($pack?->name ?? '')));
+                $size = (float) ($pack?->base_units ?? 0);
+                if ($name === '' || $size <= 0 || (!$off(1.0) && $off($size))) {
+                    continue;
+                }
+                $data['lines'][$i] = array_merge($line, ['read' => $read, 'sized_from' => 'usual', 'unit' => $name]);
+            }
+        }
+        $data['sized'] = true;
+
+        return $data;
+    }
+
+    /**
+     * What an item arrives as is remembered from the bill just approved: the size the bill stated becomes a
+     * pack of the item ("18 l" = 18000 ml) when it has none of that size, and the item's usual pack when it
+     * has none yet, so a later bill that prints only "Qty 1" still goes in right.
+     */
+    private function learnUsual(PurchaseBill $bill): void
+    {
+        foreach (($bill->data['lines'] ?? []) as $line) {
+            $item = !empty($line['item_id']) && empty($line['charge']) ? InventoryItem::query()->find($line['item_id']) : null;
+            if ($item === null) {
+                continue;
+            }
+            $own = mb_strtolower(trim((string) $item->unit));
+            $packs = \App\Models\InventoryPurchaseUnit::query()->where('inventory_item_id', $item->id)->get();
+            $pack = null;
+            if (($line['sized_from'] ?? '') === 'bill' && !empty($line['sized_each'])) {
+                [$count, $unit] = $line['sized_each'];
+                $size = (float) $count * (float) (MetricUnits::factor((string) $unit, $own) ?? 0);
+                if ($size <= 0) {
+                    continue;
+                }
+                $pack = $packs->first(fn ($p) => abs((float) $p->base_units - $size) <= 0.001 * $size);
+                if ($pack === null) {
+                    $name = rtrim(rtrim(number_format((float) $count, 3, '.', ''), '0'), '.') . ' ' . $unit;
+                    try {
+                        $pack = \App\Models\InventoryPurchaseUnit::create(['inventory_item_id' => $item->id, 'name' => $name, 'base_units' => $size]);
+                    } catch (Throwable $e) {
+                        report($e);
+
+                        continue;
+                    }
+                }
+            } elseif (($line['unit'] ?? '') !== '') {
+                $pack = $packs->first(fn ($p) => mb_strtolower(trim((string) $p->name)) === $line['unit']);
+            }
+            if ($pack !== null && empty($item->usual_purchase_unit_id)) {
+                $item->forceFill(['usual_purchase_unit_id' => $pack->id])->save();
+            }
+        }
+    }
+
+    /** The person says the item's own pack is right and the bill's size is not: the line is as it was read. */
     public function keepPack(PurchaseBill $bill, int $i): void
     {
         $data = $bill->data;
         if (isset($data['lines'][$i])) {
+            if (!empty($data['lines'][$i]['read'])) {
+                $data['lines'][$i] = array_merge($data['lines'][$i], $data['lines'][$i]['read'], ['sized_from' => null, 'pack_was' => null]);
+                $data['prices_ok'] = false;
+            }
             $data['lines'][$i]['size_ok'] = true;
             $bill->forceFill(['data' => $data])->save();
         }
@@ -930,6 +1053,12 @@ class BillReader
             'mime_type' => $bill->mime_type,
         ]);
         $bill->forceFill(['status' => PurchaseBill::DONE, 'purchase_id' => $purchase->id])->save();
+        try {
+            $this->learnUsual($bill);
+        } catch (Throwable $e) {
+            // Remembering is a help for the next bill, never a reason for this order to fail.
+            report($e);
+        }
     }
 
     /**
@@ -944,6 +1073,11 @@ class BillReader
             // The items as they are now, not as they were when the bill was read.
             $ids = array_values(array_filter(array_column($data['lines'] ?? [], 'item_id')));
             $items = InventoryItem::query()->whereIn('id', $ids)->where('is_active', true)->get()->keyBy('id');
+            if (empty($data['sized']) && $bill->status === PurchaseBill::READY) {
+                // The bill's own sizes first, once, and kept: every screen then reads the same line.
+                $data = $this->settleSizes($data, $items);
+                $bill->forceFill(['data' => $data])->save();
+            }
             $data['lines'] = array_map(function (array $line) use ($items) {
                 $line['charge'] = !empty($line['charge']);
                 $item = $line['item_id'] && !$line['charge'] ? $items->get($line['item_id']) : null;

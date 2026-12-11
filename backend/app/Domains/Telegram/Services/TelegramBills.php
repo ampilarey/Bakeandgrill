@@ -201,8 +201,19 @@ class TelegramBills
             if (($line['brand'] ?? '') !== '') {
                 $lines[] = '   Brand: ' . $e($line['brand']);
             }
+            // The working, so a wrong line shows at a glance: what the bill printed, and what it was taken as.
+            if (!empty($line['read'])) {
+                $was = $qty((float) $line['read']['quantity']) . ($line['read']['unit'] !== '' ? ' ' . $e($line['read']['unit']) : '');
+                $lines[] = ($line['sized_from'] ?? '') === 'usual'
+                    ? '   On the bill: ' . $was . ', taken as your usual pack'
+                    : '   On the bill: ' . $was . ' × ' . $qty((float) $line['sized_each'][0]) . ' ' . $e($line['sized_each'][1]) . ' each';
+            }
+            if (!empty($line['pack_was'])) {
+                $lines[] = '   ℹ Your pack "' . $e($line['pack_was']['name']) . '" is set to ' . $qty((float) $line['pack_was']['size']) . ' ' . $e($own)
+                    . '. The bill\'s size is used. Change the pack in Inventory if it is wrong.';
+            }
             // What the bill says the pack is made of: "(24X340 GM)".
-            if (($line['inner_per_unit'] ?? 0) > 0 && ($line['each_size'] ?? 0) > 0) {
+            if (empty($line['sized_from']) && ($line['inner_per_unit'] ?? 0) > 0 && ($line['each_size'] ?? 0) > 0) {
                 $each = $qty((float) $line['each_size']) . ' ' . $e($line['each_unit']);
                 $lines[] = $line['inner_per_unit'] > 1
                     ? '   On the bill: 1 ' . $e($unit) . ' = ' . $qty((float) $line['inner_per_unit']) . ' packs of ' . $each
@@ -214,7 +225,8 @@ class TelegramBills
                 $lines[] = '   Pack: how many ' . $e($own) . ' in one ' . $e($unit) . ' is not known yet';
             } elseif ($check['how'] === 'converted') {
                 // A weight or a volume: said in the item's own unit, as it will be recorded.
-                $lines[] = '   Goes in as <b>' . $qty((float) $check['quantity']) . ' ' . $e($own) . '</b> at ' . $small((float) $check['unit_cost']) . ' a ' . $e($own);
+                $lines[] = '   Goes in as <b>' . $qty((float) $check['quantity']) . ' ' . $e($own) . '</b> at ' . $small((float) $check['unit_cost']) . ' a ' . $e($own)
+                    . ($check['last_cost'] !== null && $check['price_off'] === null ? ' (last time ' . $small((float) $check['last_cost']) . ')' : '');
             } elseif ($in != 1.0) {
                 $units = $line['quantity'] * $in;
                 $lines[] = '   Pack: 1 ' . $e($unit) . ' = ' . $qty($in) . ' ' . $e($own) . ', so ' . $qty($units) . ' ' . $e($own)
@@ -407,7 +419,20 @@ class TelegramBills
             $lines[] = '<b>Check the prices marked ⚠ first</b> (line ' . implode(', ', array_map(fn (int $i) => $i + 1, $review['price_off'])) . '). '
                 . 'If the quantity or the unit is wrong, tap Fix something and then the item. If they are right, say so.';
 
+            // A bare number far off the last price is most often one pack, not one ml: its packs, a tap each.
+            $packRows = [];
+            $first = $review['price_off'][0];
+            $offLine = $data['lines'][$first];
+            if (($offLine['unit'] ?? '') === '' && !empty($offLine['item'])) {
+                foreach ($reader->unitChoices($offLine) as $k => $choice) {
+                    if (str_contains($choice['label'], '(') && count($packRows) < 3) {
+                        $packRows[] = [['text' => ($first + 1) . ': each is ' . mb_strimwidth($choice['label'], 0, 34, '…'), 'callback_data' => "pbq:{$bill->id}.{$first}.{$k}"]];
+                    }
+                }
+            }
+
             return [implode("\n", $lines), [
+                ...$packRows,
                 [$fix],
                 [['text' => 'The prices are right', 'callback_data' => 'pbk:' . $bill->id]],
                 [$open, $remove],
@@ -527,8 +552,11 @@ class TelegramBills
         }
         $stated = $reader->stated($line);
         $rows = [];
-        if ($stated !== null) {
+        if ($stated !== null && ($line['sized_from'] ?? '') !== 'bill') {
             $rows[] = [$b('As the bill says: ' . rtrim(rtrim(number_format($stated[0], 3, '.', ''), '0'), '.') . ' ' . $stated[1] . ' each', 'stated')];
+        }
+        if (!empty($line['pack_was'])) {
+            $rows[] = [['text' => 'Use my pack: ' . mb_strimwidth((string) $line['pack_was']['name'], 0, 30, '…'), 'callback_data' => "pbz:{$id}.{$i}.keep"]];
         }
         $rows = [
             ...$rows,

@@ -34,7 +34,7 @@ class BillVision
             'is_bill' => ['type' => 'boolean', 'description' => 'False when the picture is not a bill, invoice or receipt for goods, or nothing on it can be read.'],
             'shop' => ['type' => 'string', 'description' => 'Who sold the goods. The exact name from the suppliers on file when it is the same shop, else the name as printed.'],
             'bill_no' => ['type' => 'string', 'description' => 'The bill, invoice or receipt number, or "".'],
-            'date' => ['type' => 'string', 'description' => 'The bill date as YYYY-MM-DD, or "" when it cannot be read.'],
+            'date' => ['type' => 'string', 'description' => 'The bill date as YYYY-MM-DD, or "" when it cannot be read. Bills here print the day first: 10/12/2026 is 10 December 2026, never 12 October.'],
             'total' => ['type' => 'number', 'description' => 'The grand total printed on the bill, GST included, or 0.'],
             'gst_total' => ['type' => 'number', 'description' => 'The GST amount printed on the bill, or 0.'],
             'note' => ['type' => 'string', 'description' => 'One short sentence for the person checking, only when something needs their eye (a torn corner, a line crossed out, a total that does not add up). Else "".'],

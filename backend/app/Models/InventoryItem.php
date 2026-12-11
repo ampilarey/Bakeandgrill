@@ -16,6 +16,8 @@ class InventoryItem extends Model
         'unit_cost', 'last_purchase_price', 'gst_rate_bp', 'expiry_date', 'is_active', 'requestable',
         'inventory_category_id', 'preferred_supplier_id', 'storage_location', 'notes',
         'photo_path',
+        // What it usually arrives as: the pack a bare quantity on a bill stands for.
+        'usual_purchase_unit_id',
         // Label Hub: off for cling film, boxes and the like, so a recipe's
         // ingredient line on a pack sticker lists food only.
         'is_label_ingredient',

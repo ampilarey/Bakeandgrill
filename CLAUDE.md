@@ -1477,6 +1477,23 @@ the bill (`useStated()`: the line is written again in the bill's unit, 10 kg at 
 pack (`size_ok`). Fix something → an item offers As the bill says: 10 kg each (`stated`) and Unit is buttons
 (`unitChoices()`, `pbq`: the own unit, the weights or volumes that turn into it, the item's packs with their size; Another
 unit: type it is the old box). The item's pack itself is changed in Inventory (Edit → Brands and packs), never from a tap.
+**The size the bill states comes first, then the item's usual pack** (owner, 2026-12-11, Fahimaa Traders' "COOKING OIL 18
+LTR", Qty 1, 650.00 went in as 1 ml for an item counted in ml: "18L should be converted to ml and entered to the stock…
+propose more solid solution" → "Go"). The seven rules of `how()` took a line with no unit as the item's own unit before
+anything the bill said. Now `BillReader::settleSizes()` runs once on a read bill (from `present()`, kept, `data.sized`) for
+every item counted by weight or volume whose line is not already in one: with a size on the bill (`stated()`), the line is
+written again in the bill's own unit (1 × 18 l is 18 l at 36.11, `read` keeps what was printed, `sized_from` bill,
+`sized_each`), so it converts like any other and the bot, the Admin form and the order all read one line; a pack of the item
+that says otherwise is kept as `pack_was`, said on the card and chosen from Fix something → the item → Use my pack (`pbz`
+keep puts the line back as read). With no size on the bill, a bare quantity stands for `inventory_items.usual_purchase_unit_id`
+(`sized_from` usual, "taken as your usual pack"). Neither is done when the last purchase price says the line was right as
+read and would be 5 times off after (500 ml poured out stays 500 ml). `learnUsual()` (in `used()`) keeps what was approved:
+the stated size becomes a pack of the item ("18 l" = 18000 ml) when it has none of that size, and the usual pack when it has
+none; never typed, no screen. A person's own unit (`BillFix` unit) sets `size_ok` and is left alone; another item picked
+resets `data.sized`. The price warning for a bare quantity offers the item's packs as buttons ("1: each is 18 l (18000 ml)").
+The reader is told bills print the day first (10/12/2026 is 10 December). **Never take a bare quantity as ml or g before
+asking the bill and the usual pack**; a new rule about what a line puts on the shelf goes into `settleSizes()`, not a new
+branch of `how()`. `TelegramBillsTest` (the oil, the garlic, the poured 500 ml).
 
 **An item's other names** (owner, 2026-12-05, of "Kundi Big" on a bakery's receipt for bread crumbs: "some shops use local
 name or their own name… is it possible to add other names to each inventory item?"). It is the memory bills already taught

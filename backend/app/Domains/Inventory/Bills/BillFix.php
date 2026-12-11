@@ -146,6 +146,8 @@ class BillFix
                 $line['unit'] = in_array($unit, ['own', '-', 'none'], true) ? '' : $unit;
                 $line['pack_size'] = 0.0;
                 $line['pack_ok'] = false;
+                // A person said the unit: the bill's size is not put over it.
+                $line['size_ok'] = true;
                 break;
             case 'pack':
                 if ($number === null || $number <= 0) {
@@ -170,6 +172,8 @@ class BillFix
                 }
                 $line['item_id'] = $found;
                 $line['charge'] = false;
+                // Another item, another unit: its sizes are worked out afresh.
+                $data['sized'] = false;
                 break;
             case 'new':
                 if ($value === '') {

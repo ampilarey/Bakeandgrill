@@ -988,64 +988,109 @@ class TelegramBillsTest extends TestCase
         $this->assertSame($last . '-03-14', $bill->fresh()->data['date']);
     }
 
-    public function test_the_bills_own_size_is_checked_against_the_items_pack(): void
+    private function line(string $name, int $itemId, float $qty, string $unit, float $price, array $more = []): array
     {
-        // MU Store's receipt: one 10 kg bag of garlic, an item counted in g whose pack of that name said 9000 g.
+        return array_merge(['name' => $name, 'item_id' => $itemId, 'new_name' => '', 'new_unit' => '', 'quantity' => $qty, 'unit' => $unit, 'pack_size' => 0,
+            'unit_price' => $price, 'amount' => round($qty * $price, 2), 'gst' => false, 'unsure' => false], $more);
+    }
+
+    public function test_a_tin_of_oil_with_no_unit_goes_in_by_the_size_the_bill_states(): void
+    {
+        // Fahimaa Traders: "COOKING OIL 18 LTR", Qty 1, 650.00, for an item counted in ml. It went in as 1 ml.
+        $oil = InventoryItem::create(['name' => 'Cooking Oil', 'unit' => 'ml', 'unit_cost' => 0.03, 'last_purchase_price' => 0.03, 'is_active' => true]);
+        $this->reader($this->answer([
+            $this->line('COOKING OIL 18 LTR', $oil->id, 1, '', 650, ['inner_per_unit' => 1, 'each_size' => 18, 'each_unit' => 'l']),
+        ], ['total' => 650]));
+        $this->photo();
+        $bill = PurchaseBill::firstOrFail();
+
+        $card = $this->sent('5550001');
+        $card = end($card);
+        $this->assertStringContainsString('18 l × MVR 36.11 = <b>MVR 650.00</b>', $card['text']);
+        $this->assertStringContainsString('On the bill: 1 × 18 l each', $card['text']);
+        $this->assertStringContainsString('Goes in as <b>18000 ml</b>', $card['text']);
+        $this->assertStringNotContainsString('times more', $card['text']);
+        // Nothing to ask: Approve is there at once.
+        $this->assertStringContainsString('pba:', json_encode($card['reply_markup']));
+
+        $this->press('pba:' . $bill->id);
+        $this->assertEquals(650, (float) Purchase::firstOrFail()->total);
+        $this->assertEquals(18000, (float) $oil->fresh()->current_stock);
+
+        // The tin is remembered: a pack of that size, and the item's usual one.
+        $pack = $oil->purchaseUnits()->firstOrFail();
+        $this->assertSame('18 l', $pack->name);
+        $this->assertEquals(18000, (float) $pack->base_units);
+        $this->assertSame($pack->id, (int) $oil->fresh()->usual_purchase_unit_id);
+
+        // The next bill prints only "COOKING OIL, 1": it stands for the usual tin, and the card says so.
+        $this->reader($this->answer([$this->line('COOKING OIL', $oil->id, 1, '', 660)], ['total' => 660, 'bill_no' => 'INV-78']));
+        $this->photo();
+        $next = PurchaseBill::query()->latest('id')->firstOrFail();
+        $card = $this->sent('5550001');
+        $card = end($card);
+        $this->assertStringContainsString('On the bill: 1, taken as your usual pack', $card['text']);
+        $this->assertStringContainsString('1 18 l = 18000 ml', $card['text']);
+        $this->press('pba:' . $next->id);
+        $this->assertEquals(36000, (float) $oil->fresh()->current_stock);
+    }
+
+    public function test_a_quantity_already_in_the_items_unit_is_left_alone(): void
+    {
+        // 500 ml of oil poured out at the last price: the size in the name is not put over a line that is right.
+        $oil = InventoryItem::create(['name' => 'Cooking Oil', 'unit' => 'ml', 'unit_cost' => 0.03, 'last_purchase_price' => 0.03, 'is_active' => true]);
+        $this->reader($this->answer([$this->line('COOKING OIL 18 LTR', $oil->id, 500, '', 0.036)], ['total' => 18]));
+        $this->photo();
+        $line = PurchaseBill::firstOrFail()->fresh()->data['lines'][0];
+        $this->assertEquals(500, $line['quantity']);
+        $this->assertSame('', $line['unit']);
+    }
+
+    public function test_the_bills_size_is_used_over_a_pack_that_says_otherwise(): void
+    {
+        // MU Store: one 10 kg bag of garlic, an item counted in g whose pack of that name said 9000 g.
         $garlic = InventoryItem::create(['name' => 'Garlic (Fresh)', 'unit' => 'g', 'unit_cost' => 0.05, 'is_active' => true]);
         $garlic->purchaseUnits()->create(['name' => 'gab of 10kg', 'base_units' => 9000]);
         $this->reader($this->answer([
-            ['name' => 'Garlic Fresh White 10kg Bag UOM: Case / Bag 10Kg', 'item_id' => $garlic->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 1, 'unit' => 'gab of 10kg', 'pack_size' => 0, 'unit_price' => 490, 'amount' => 490, 'gst' => false, 'unsure' => false],
+            $this->line('Garlic Fresh White 10kg Bag UOM: Case / Bag 10Kg', $garlic->id, 1, 'gab of 10kg', 490),
         ], ['total' => 490]));
         $this->photo();
         $bill = PurchaseBill::firstOrFail();
 
         $card = $this->sent('5550001');
         $card = end($card);
-        $this->assertStringContainsString('the bill says one gab of 10kg is <b>10 kg</b>', $card['text']);
-        $this->assertStringContainsString('is set to <b>9000 g</b>', $card['text']);
-        $this->assertStringNotContainsString('pba:', json_encode($card['reply_markup']));
-        $this->press('pba:' . $bill->id);
-        $this->assertSame(0, Purchase::count());
+        $this->assertStringContainsString('Goes in as <b>10000 g</b>', $card['text']);
+        $this->assertStringContainsString('Your pack "gab of 10kg" is set to 9000 g', $card['text']);
+        $this->assertStringContainsString('pba:', json_encode($card['reply_markup']));
 
-        // The bill is right: the line becomes 10 kg at 49.00, which goes in as 10000 g.
-        $this->press('pbz:' . $bill->id . '.0.bill');
+        // The pack can still be chosen, from Fix something.
+        $this->press('pbf:' . $bill->id);
+        $this->press('pbi:' . $bill->id . '.0');
+        $this->assertStringContainsString('pbz:' . $bill->id . '.0.keep', json_encode($this->lastEdit()['reply_markup']));
+        $this->press('pbz:' . $bill->id . '.0.keep');
         $line = $bill->fresh()->data['lines'][0];
-        $this->assertSame('kg', $line['unit']);
-        $this->assertEquals(10, $line['quantity']);
-        $this->assertEquals(49, $line['unit_price']);
-        $this->assertStringContainsString('pba:', json_encode($this->lastEdit()['reply_markup']));
+        $this->assertSame('gab of 10kg', $line['unit']);
+        $this->assertEquals(1, $line['quantity']);
+
         $this->press('pba:' . $bill->id);
-        $this->assertEquals(490, (float) Purchase::firstOrFail()->total);
-        $this->assertEquals(10000, (float) $garlic->fresh()->current_stock);
+        $this->assertEquals(9000, (float) $garlic->fresh()->current_stock);
     }
 
-    public function test_the_items_pack_can_be_kept_and_the_unit_is_picked_with_a_tap(): void
+    public function test_the_unit_is_picked_with_a_tap(): void
     {
         $garlic = InventoryItem::create(['name' => 'Garlic (Fresh)', 'unit' => 'g', 'unit_cost' => 0.05, 'is_active' => true]);
-        $garlic->purchaseUnits()->create(['name' => 'gab of 10kg', 'base_units' => 9000]);
-        $this->reader($this->answer([
-            ['name' => 'Garlic Fresh White 10kg Bag', 'item_id' => $garlic->id, 'new_name' => '', 'new_unit' => '', 'quantity' => 1, 'unit' => 'gab of 10kg', 'pack_size' => 0, 'unit_price' => 490, 'amount' => 490, 'gst' => false, 'unsure' => false],
-        ], ['total' => 490]));
+        $garlic->purchaseUnits()->create(['name' => 'bag', 'base_units' => 10000]);
+        $this->reader($this->answer([$this->line('Garlic Fresh White', $garlic->id, 1, 'bag', 490)], ['total' => 490]));
         $this->photo();
         $bill = PurchaseBill::firstOrFail();
 
-        $this->press('pbz:' . $bill->id . '.0.keep');
-        $this->assertStringContainsString('pba:', json_encode($this->lastEdit()['reply_markup']));
-
-        // A unit typed wrong ("g" for a bag) is put right by buttons, and As the bill says is one tap.
         $this->press('pbf:' . $bill->id);
         $this->press('pbi:' . $bill->id . '.0');
-        $this->assertStringContainsString('As the bill says: 10 kg each', json_encode($this->lastEdit()['reply_markup']));
         $this->press('pbm:' . $bill->id . '.0.unit');
         $keys = json_encode($this->lastEdit()['reply_markup']);
         $this->assertStringContainsString('"kg"', $keys);
-        $this->assertStringContainsString('gab of 10kg (9000 g)', $keys);
-        $this->press('pbq:' . $bill->id . '.0.0');
-        $this->assertSame('', $bill->fresh()->data['lines'][0]['unit']);
-
-        $this->press('pbm:' . $bill->id . '.0.stated');
-        $line = $bill->fresh()->data['lines'][0];
-        $this->assertSame('kg', $line['unit']);
-        $this->assertEquals(10, $line['quantity']);
+        $this->assertStringContainsString('bag (10000 g)', $keys);
+        $this->press('pbq:' . $bill->id . '.0.1');
+        $this->assertSame('kg', $bill->fresh()->data['lines'][0]['unit']);
     }
 }
