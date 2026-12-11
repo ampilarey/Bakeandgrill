@@ -113,8 +113,8 @@
                 <div>
                     <p class="doc-eyebrow">Bill to</p>
                     <p style="font-weight:700; margin:0;">{{ $invoice->customer->name ?? $invoice->recipient_name }}</p>
-                    @if ($invoice->customer->phone ?? $invoice->recipient_phone)
-                        <p class="doc-subtitle" style="margin:0;">{{ $invoice->customer->phone ?? $invoice->recipient_phone }}</p>
+                    @if ($invoice->customer?->reachablePhone() ?? $invoice->recipient_phone)
+                        <p class="doc-subtitle" style="margin:0;">{{ $invoice->customer?->reachablePhone() ?? $invoice->recipient_phone }}</p>
                     @endif
                     @if ($invoice->recipient_address)
                         <p class="doc-subtitle" style="margin:0;">{{ $invoice->recipient_address }}</p>

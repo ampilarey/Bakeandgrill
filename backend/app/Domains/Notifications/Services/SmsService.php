@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Notifications\Services;
 
 use App\Domains\Customers\Support\MessageChoices;
+use App\Domains\Customers\Support\NoPhone;
 use App\Domains\Notifications\Contracts\SmsProviderInterface;
 use App\Domains\Notifications\DTOs\SmsMessage;
 use App\Domains\Notifications\Support\AlertAudience;
@@ -63,7 +64,9 @@ class SmsService
         $typedEmail = AlertAudience::isEmailAddress($sms->to);
 
         try {
-            $normalized = $phoneless || $typedEmail ? substr($sms->to, 0, 64) : $this->normalizePhone($sms->to);
+            // A customer with no phone (NoPhone): nobody to text; the email still goes.
+            $noPhone = NoPhone::is($sms->to);
+            $normalized = $phoneless || $typedEmail || $noPhone ? substr($sms->to, 0, 64) : $this->normalizePhone($sms->to);
         } catch (\InvalidArgumentException $e) {
             return SmsLog::create([
                 'message' => $this->messageForLog($sms),
@@ -111,6 +114,10 @@ class SmsService
 
         if ($typedEmail) {
             return $this->emailAddressOnly($sms, $normalized, $estimate, $existing, $registryEntry);
+        }
+
+        if ($noPhone) {
+            return $this->smsOffEmailOn($sms, $normalized, $estimate, $existing, $registryEntry, self::NO_PHONE_NOTE);
         }
 
         // The SMS switches below exist to save SMS money, so each stops only
@@ -357,6 +364,8 @@ class SmsService
 
         return $log;
     }
+
+    public const NO_PHONE_NOTE = 'No phone on file for this customer, so no text was sent.';
 
     public const SMS_FALLBACK_NOTE = 'Email and Telegram did not reach them, so the SMS was sent.';
 

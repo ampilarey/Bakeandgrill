@@ -170,7 +170,7 @@ class OrderStatusController extends Controller
             if ($order->type !== 'online_pickup') {
                 return;
             }
-            $phone = $order->customer?->phone;
+            $phone = $order->customer?->reachablePhone();
             if (!$phone) {
                 return;
             }

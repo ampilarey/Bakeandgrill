@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CREDIT_PAYMENT_TERMS_OPTIONS, quickCreateCustomer, updateCustomerCredit } from '../api';
-import { Btn, ErrorMsg, Input, Modal, ModalActions, Select } from './SharedUI';
+import { Btn, ErrorMsg, Input, Modal, ModalActions, Select, Switch } from './SharedUI';
 
 /**
  * Admin → Customers → Add customer (owner, 2026-12-11: "I need it from admin
@@ -19,6 +19,8 @@ export function AddCustomerModal({
 }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  // An office or a person with no mobile: known by name alone, never texted.
+  const [noPhone, setNoPhone] = useState(false);
   const [limit, setLimit] = useState('');
   const [terms, setTerms] = useState('30');
   const [saving, setSaving] = useState(false);
@@ -26,7 +28,8 @@ export function AddCustomerModal({
 
   const save = async () => {
     const amount = limit.trim() === '' ? null : parseFloat(limit);
-    if (phone.trim() === '') { setError('Type the phone number.'); return; }
+    if (noPhone && name.trim().length < 2) { setError('Type the name: with no phone it is how they are found.'); return; }
+    if (!noPhone && phone.trim() === '') { setError('Type the phone number, or switch on No phone number.'); return; }
     if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) {
       setError('The credit limit must be more than 0, or leave it empty.');
       return;
@@ -36,7 +39,9 @@ export function AddCustomerModal({
     let id: number;
     let created: boolean;
     try {
-      const res = await quickCreateCustomer({ phone: phone.trim(), name: name.trim() || undefined });
+      const res = await quickCreateCustomer(noPhone
+        ? { no_phone: true, name: name.trim() }
+        : { phone: phone.trim(), name: name.trim() || undefined });
       id = res.customer.id;
       created = res.created;
     } catch (e) {
@@ -65,9 +70,21 @@ export function AddCustomerModal({
   return (
     <Modal title="Add customer" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <Input label="Phone" data-testid="add-customer-phone" inputMode="tel" autoFocus
-          value={phone} onChange={setPhone} placeholder="7xxxxxx" />
-        <Input label="Name" data-testid="add-customer-name"
+        {!noPhone && (
+          <Input label="Phone" data-testid="add-customer-phone" inputMode="tel" autoFocus
+            value={phone} onChange={setPhone} placeholder="7xxxxxx" />
+        )}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--color-text)' }}>
+          <Switch data-testid="add-customer-no-phone" aria-label="No phone number" checked={noPhone} onChange={setNoPhone} />
+          No phone number
+        </label>
+        {noPhone && (
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>
+            They are found by name. No receipt, reminder or pay link can be texted to them, and they cannot
+            sign in to the order app, until a number is added on their card.
+          </p>
+        )}
+        <Input label={noPhone ? 'Name' : 'Name (optional)'} data-testid="add-customer-name"
           value={name} onChange={setName} />
         {canCredit && (
           <>

@@ -23,8 +23,8 @@
         @if ($invoice->customer || $invoice->recipient_name)
             <div class="pdf-meta-label">Bill to</div>
             <div class="pdf-meta-value"><strong>{{ $invoice->customer->name ?? $invoice->recipient_name }}</strong></div>
-            @if ($invoice->customer->phone ?? $invoice->recipient_phone)
-                <div class="pdf-meta-value">{{ $invoice->customer->phone ?? $invoice->recipient_phone }}</div>
+            @if ($invoice->customer?->reachablePhone() ?? $invoice->recipient_phone)
+                <div class="pdf-meta-value">{{ $invoice->customer?->reachablePhone() ?? $invoice->recipient_phone }}</div>
             @endif
             @if ($invoice->recipient_address)
                 <div class="pdf-meta-value">{{ $invoice->recipient_address }}</div>

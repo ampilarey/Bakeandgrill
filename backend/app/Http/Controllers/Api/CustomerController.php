@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Domains\Customers\Services\CustomerCreditService;
 use App\Domains\Customers\Services\CustomerSegmentationService;
 use App\Domains\Customers\Support\MessageChoices;
+use App\Domains\Customers\Support\NoPhone;
 use App\Domains\Deposits\Services\CustomerDepositService;
 use App\Domains\Loyalty\Services\PointsCalculator;
 use App\Domains\Orders\Services\CustomerOrderCancellationService;
@@ -148,6 +149,15 @@ class CustomerController extends Controller
     {
         if (!$request->user()?->tokenCan('staff')) {
             return response()->json(['message' => 'Forbidden - staff access only'], 403);
+        }
+
+        // A customer with no phone (Admin → Customers → Add customer): known by name alone.
+        if ($request->boolean('no_phone')) {
+            $named = $request->validate(['name' => 'required|string|min:2|max:120']);
+            $customer = NoPhone::create(trim($named['name']));
+            app(AuditLogService::class)->log('customer.quick_created', 'Customer', $customer->id, [], $customer->toArray(), ['no_phone' => true], $request);
+
+            return response()->json(['customer' => $customer->fresh()->loadCount('orders'), 'created' => true], 201);
         }
 
         $data = $request->validate([

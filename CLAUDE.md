@@ -2409,6 +2409,19 @@ is made by the till's own `POST /customers/quick` and the limit approved by the 
 credit never changed from this form; a limit the server refuses (above the maximum) leaves the customer added and says so.
 Never a second way to make a customer or approve credit. `AddCustomerModal.test.tsx`.
 
+**A customer with no phone** (owner, same day: "Can we add customer without mobile number ?" → "Yes. Build."). The form's No
+phone number switch sends `no_phone: true` with a name (required) to the same `POST /customers/quick`; the till's own quick
+add still asks for a number. `customers.phone` stays not null and unique: such a customer keeps the stand-in
+"No phone (<id>)" there (`App\Domains\Customers\Support\NoPhone`: `PREFIX`, `is()`, `create()`), which reads as what it
+is on every list and is found by name. **`Customer::reachablePhone()` is null for them, and a new place that texts, bills
+or normalises a customer's number asks it, never `phone`** (`MaldivesPhone::normalize()` throws on the stand-in): the
+refund and complaint contact, the pay link, bill and receipt fallbacks, an invoice's recipient, the manual credit
+reminder. `SmsService::send()` never calls the provider for a stand-in: the log says `NO_PHONE_NOTE` and an email copy
+still goes; campaigns leave them out (`BulkSmsService::audienceQuery`) and a direct text from their card is refused in
+words. The till starts its number boxes empty for them (`utils/textablePhone.ts`). Credit and the wallet work as for
+anyone; they cannot sign in to the order app, which needs a phone for every order, until Change Phone Number puts a real
+one on. `CustomerWithoutPhoneTest`, `textablePhone.test.ts`.
+
 ## Finding an order by its day and amount
 
 Owner, 2026-11-28 (a customer asked for a bill from another day, with no name or number on the order: "there is no

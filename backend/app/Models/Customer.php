@@ -211,6 +211,17 @@ class Customer extends Model implements AuthenticatableContract
     }
 
     /**
+     * The number a text or a bill can go to: null for a customer with no
+     * phone, whose `phone` holds a stand-in (NoPhone).
+     */
+    public function reachablePhone(): ?string
+    {
+        $phone = trim((string) $this->phone);
+
+        return $phone === '' || \App\Domains\Customers\Support\NoPhone::is($phone) ? null : $phone;
+    }
+
+    /**
      * People who buy from us: every customer screen, count, search and marketing list reads
      * through this, so a record that is only a wholesale shop is left out (owner, 2026-11-30).
      * Money sums and anything that works on one known record do not use it.

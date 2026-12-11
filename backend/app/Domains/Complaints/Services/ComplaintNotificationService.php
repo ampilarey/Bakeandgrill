@@ -225,7 +225,7 @@ class ComplaintNotificationService
     {
         $order = $complaint->order;
         $raw = $order?->delivery_contact_phone
-            ?: ($complaint->customer?->phone ?? $order?->customer?->phone ?? null);
+            ?: ($complaint->customer?->reachablePhone() ?? $order?->customer?->reachablePhone() ?? null);
         $raw = is_string($raw) ? trim($raw) : '';
         if ($raw === '') {
             return null;

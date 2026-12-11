@@ -222,7 +222,9 @@ class BulkSmsService
     {
         $criteria = $this->effectiveCriteria($criteria);
         // Offers go to people who buy from us, never to a shop that sells for us.
-        $query = Customer::people();
+        $query = Customer::people()
+            // A customer with no phone has nothing to text (NoPhone).
+            ->where('phone', 'not like', \App\Domains\Customers\Support\NoPhone::PREFIX . '%');
 
         // Default: exclude opted-out customers
         $optedIn = $criteria['opted_in'] ?? true;

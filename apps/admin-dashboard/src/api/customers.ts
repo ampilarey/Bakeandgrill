@@ -91,7 +91,7 @@ export type CustomerCreditInvoice = {
 
 /** The till's own quick-create: the customer on that phone, made if new. */
 export async function quickCreateCustomer(
-  payload: { phone: string; name?: string },
+  payload: { phone: string; name?: string } | { no_phone: true; name: string },
 ): Promise<{ customer: { id: number }; created: boolean }> {
   return req('/customers/quick', { method: 'POST', body: JSON.stringify(payload) });
 }

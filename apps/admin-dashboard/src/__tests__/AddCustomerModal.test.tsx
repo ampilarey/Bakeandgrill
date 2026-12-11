@@ -61,6 +61,20 @@ describe('AddCustomerModal', () => {
     expect(onDone.mock.calls[0][1]).toMatch(/credit limit was not set: Above the maximum/);
   });
 
+  it('adds a customer with no phone by name alone', async () => {
+    const make = vi.spyOn(api, 'quickCreateCustomer').mockResolvedValue({ customer: { id: 11 }, created: true });
+    const onDone = vi.fn();
+    render(<AddCustomerModal canCredit onClose={() => {}} onDone={onDone} />);
+    fireEvent.click(screen.getByTestId('add-customer-no-phone'));
+    expect(screen.queryByTestId('add-customer-phone')).toBeNull();
+    fireEvent.click(screen.getByTestId('add-customer-save'));
+    expect(make).not.toHaveBeenCalled();
+    type('add-customer-name', 'Akuru Office');
+    fireEvent.click(screen.getByTestId('add-customer-save'));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(11, ''));
+    expect(make).toHaveBeenCalledWith({ no_phone: true, name: 'Akuru Office' });
+  });
+
   it('offers no credit box to someone who may not approve credit', () => {
     render(<AddCustomerModal canCredit={false} onClose={() => {}} onDone={() => {}} />);
     expect(screen.queryByTestId('add-customer-limit')).toBeNull();

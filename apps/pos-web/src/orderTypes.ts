@@ -1,3 +1,5 @@
+import { textablePhone } from "./utils/textablePhone";
+
 export const POS_ORDER_TYPES = ["Dine-in", "Takeaway", "Pickup", "Delivery"] as const;
 export type PosOrderType = (typeof POS_ORDER_TYPES)[number];
 
@@ -96,7 +98,7 @@ export function resolveDeliveryDetails(
   return {
     ...d,
     contactName: d.contactName.trim() || customer.name?.trim() || "",
-    contactPhone: d.contactPhone.trim() || customer.phone?.trim() || "",
+    contactPhone: d.contactPhone.trim() || textablePhone(customer.phone),
   };
 }
 

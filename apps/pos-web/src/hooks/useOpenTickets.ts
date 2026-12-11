@@ -20,6 +20,7 @@ import {
   type TicketStage,
 } from "../utils/openTicketUtils";
 import { compareTicketsByAge } from "../utils/ticketAging";
+import { textablePhone } from "../utils/textablePhone";
 
 export type { OpenTicket, TicketStage };
 
@@ -218,7 +219,7 @@ export function useOpenTickets({ cartCustomerPhone, onOrderCancelled }: UseOpenT
 
   /** Always asks first, with the number filled in to check (owner, 2026-10-15). */
   const handleSendPayLink = (t: OpenTicket) => {
-    setPhonePrompt({ ticket: t, phone: t.customer?.phone ?? cartCustomerPhone ?? "", purpose: "pay_link" });
+    setPhonePrompt({ ticket: t, phone: textablePhone(t.customer?.phone) || textablePhone(cartCustomerPhone), purpose: "pay_link" });
   };
 
   const handleStartCooking = async (t: OpenTicket, unpaidReason?: string) => {
@@ -349,7 +350,7 @@ export function useOpenTickets({ cartCustomerPhone, onOrderCancelled }: UseOpenT
 
   /** Always asks first, with the number filled in to check (owner, 2026-10-15). */
   const handleSendBill = (t: OpenTicket) => {
-    setPhonePrompt({ ticket: t, phone: t.customer?.phone ?? cartCustomerPhone ?? "", purpose: "bill" });
+    setPhonePrompt({ ticket: t, phone: textablePhone(t.customer?.phone) || textablePhone(cartCustomerPhone), purpose: "bill" });
   };
 
   /**

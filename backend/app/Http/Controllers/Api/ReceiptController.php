@@ -40,7 +40,7 @@ class ReceiptController extends Controller
             $receipt->token = Str::random(48);
         }
         $receipt->customer_id = $order->customer_id;
-        if ($phone = $order->customer?->phone) {
+        if ($phone = $order->customer?->reachablePhone()) {
             $receipt->channel = $receipt->channel ?? 'sms';
             $receipt->recipient = $receipt->recipient ?? $phone;
         } elseif ($email = $order->customer?->email) {
@@ -64,7 +64,7 @@ class ReceiptController extends Controller
 
         if (!$recipient) {
             $recipient = $channel === 'sms'
-                ? $order->customer?->phone
+                ? $order->customer?->reachablePhone()
                 : $order->customer?->email;
         }
 

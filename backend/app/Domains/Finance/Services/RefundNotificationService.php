@@ -27,7 +27,7 @@ class RefundNotificationService
     {
         $order->loadMissing('customer');
         $raw = $order->delivery_contact_phone
-            ?: ($order->customer?->phone ?? null);
+            ?: ($order->customer?->reachablePhone() ?? null);
         $raw = is_string($raw) ? trim($raw) : '';
         if ($raw === '') {
             return null;

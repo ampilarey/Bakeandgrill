@@ -108,7 +108,7 @@ final class CreditChaseService
      */
     private function assertReachable(Customer $customer): void
     {
-        if (trim((string) $customer->phone) === '') {
+        if ($customer->reachablePhone() === null) {
             throw ValidationException::withMessages(['message' => ['This customer has no phone number.']]);
         }
     }

@@ -14,6 +14,7 @@ import { palette } from "../theme";
 import { localDateYmd } from "../utils/localDate";
 import { EmptyState, PanelShell } from "./OpenTicketsPanel";
 import { RefundConfirmModal } from "./RefundConfirmModal";
+import { textablePhone } from "../utils/textablePhone";
 
 export type Receipt = Awaited<ReturnType<typeof fetchReceipts>>["data"][number];
 
@@ -680,7 +681,7 @@ function ReceiptDetail({
     }
   };
   const [link, setLink] = useState<string | null>(null);
-  const [phone, setPhone] = useState(receipt.customer?.phone ?? "");
+  const [phone, setPhone] = useState(textablePhone(receipt.customer?.phone));
   const [busy, setBusy] = useState<"" | "send" | "refund" | "link" | "print">("");
   const [info, setInfo] = useState("");
   const [refundOpen, setRefundOpen] = useState(false);
@@ -692,7 +693,7 @@ function ReceiptDetail({
   const [refundAmount, setRefundAmount] = useState(refundable.toFixed(2));
   const [refundCategory, setRefundCategory] = useState<RefundReasonCategory | "">("");
   const [refundReason, setRefundReason] = useState("");
-  const orderHasPhone = Boolean(receipt.customer?.phone?.trim());
+  const orderHasPhone = Boolean(textablePhone(receipt.customer?.phone));
   const [walkInRefundPhone, setWalkInRefundPhone] = useState("");
   const state = receiptState(receipt);
   const pays = settledPayments(receipt);

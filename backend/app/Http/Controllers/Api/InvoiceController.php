@@ -511,7 +511,7 @@ class InvoiceController extends Controller
                 'customer_tin' => $customerTin,
                 'created_by' => $actor?->id,
                 'recipient_name' => $options['recipient_name'] ?? $order->customer?->name,
-                'recipient_phone' => $order->customer?->phone,
+                'recipient_phone' => $order->customer?->reachablePhone(),
                 'recipient_address' => $options['recipient_address'] ?? $order->customer?->billing_address,
                 'subtotal' => $order->subtotal ?? $order->total,
                 'subtotal_laar' => (int) ($order->subtotal_laar ?? round(($order->subtotal ?? $order->total) * 100)),
@@ -728,7 +728,7 @@ class InvoiceController extends Controller
         $invoice->update([
             'customer_id' => $order->customer_id ?? $invoice->customer_id,
             'recipient_name' => $order->customer?->name ?? $invoice->recipient_name,
-            'recipient_phone' => $order->customer?->phone ?? $invoice->recipient_phone,
+            'recipient_phone' => $order->customer?->reachablePhone() ?? $invoice->recipient_phone,
             'recipient_address' => $order->customer?->billing_address ?? $invoice->recipient_address,
             'subtotal' => $subtotal,
             'subtotal_laar' => $subtotalLaar,

@@ -76,7 +76,7 @@ class OrderPaymentController extends Controller
                 $order->setRelation('customer', $customer);
             }
         } else {
-            $phone = $order->customer?->phone;
+            $phone = $order->customer?->reachablePhone();
         }
 
         if (!$phone) {
@@ -287,7 +287,7 @@ class OrderPaymentController extends Controller
         } else {
             // No phone — fall back to the order's existing customer phone
             // if any, so loyalty/SMS log relations stay consistent.
-            $phone = $order->customer?->phone;
+            $phone = $order->customer?->reachablePhone();
         }
 
         // Repair zeroed order headers from line items, then mint/sync invoice.
