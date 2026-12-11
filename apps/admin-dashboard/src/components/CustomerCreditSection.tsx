@@ -214,10 +214,10 @@ export function CustomerCreditSection({ customerId }: Props) {
         <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-muted)' }}>Loading credit…</p>
       ) : credit ? (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 84px), 1fr))', gap: 8 }}>
             {[
               { label: 'Limit', value: `MVR ${credit.limit_mvr.toFixed(2)}` },
-              { label: 'Balance owed', value: `MVR ${credit.balance_mvr.toFixed(2)}` },
+              { label: 'Owes', value: `MVR ${credit.balance_mvr.toFixed(2)}` },
               { label: 'Available', value: `MVR ${credit.available_mvr.toFixed(2)}` },
             ].map(({ label, value }) => (
               <div key={label} style={{ background: 'var(--color-bg)', borderRadius: 8, padding: '8px 10px' }}>

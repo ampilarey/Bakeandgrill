@@ -10,6 +10,7 @@ import {
 } from '../api';
 import { Badge, Btn, ErrorMsg, Input, Spinner, useDialogChrome } from './SharedUI';
 import { CustomerCreditSection } from './CustomerCreditSection';
+import { DATE_BOX } from './labels/ExpiryChips';
 import { CustomerDepositSection } from './CustomerDepositSection';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
 import { smsCharCount } from '../utils/smsCharCount';
@@ -191,7 +192,8 @@ export function Customer360Drawer({ customerId, onClose }: Props) {
               ))}
             </div>
 
-            <div className="stat-grid" data-responsive-grid style={{ display: 'grid', '--cols': 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+            {/* Three across at every width (owner, 2026-12-11: on a phone the third tile sat alone on a second row). */}
+            <div data-testid="c360-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 84px), 1fr))', gap: 8 }}>
               {[
                 { label: 'Paid orders', value: String(summary.lifetime.paid_orders_count) },
                 { label: 'Lifetime spend', value: `MVR ${summary.lifetime.total_paid_spend.toFixed(2)}` },
@@ -204,7 +206,7 @@ export function Customer360Drawer({ customerId, onClose }: Props) {
               ))}
             </div>
 
-            <div data-responsive-grid style={{ display: 'grid', '--cols': '1fr 1fr', gap: 8, fontSize: 13 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, fontSize: 13 }}>
               <div><strong>Loyalty:</strong> {(summary.loyalty as { points_balance?: number }).points_balance ?? 0} pts</div>
               <div><strong>Reviews:</strong> {summary.reviews.count} ({summary.reviews.average_rating}★)</div>
               <div><strong>Referrals:</strong> {summary.referral.redemptions_as_referee} used</div>
@@ -232,12 +234,17 @@ export function Customer360Drawer({ customerId, onClose }: Props) {
             <div>
               <p style={{ margin: '0 0 8px', fontSize: 12, fontWeight: 700, color: 'var(--color-text-secondary)' }}>Date of birth</p>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <Input
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={setDateOfBirth}
-                  style={{ flex: 1 }}
-                />
+                {/* An iPhone's date box keeps its own width and ran under Save: hold it to its column. */}
+                <div style={{ flex: '1 1 0', minWidth: 0 }}>
+                  <Input
+                    type="date"
+                    aria-label="Date of birth"
+                    className={DATE_BOX}
+                    value={dateOfBirth}
+                    onChange={setDateOfBirth}
+                    style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}
+                  />
+                </div>
                 <Btn small onClick={() => void handleSaveDob()} disabled={saving}>Save</Btn>
               </div>
               <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--color-text-muted)' }}>
