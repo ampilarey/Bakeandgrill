@@ -80,6 +80,24 @@ class CustomerWithoutPhoneTest extends TestCase
         $this->assertSame(SmsService::NO_PHONE_NOTE, $log->error_message);
     }
 
+    public function test_with_an_email_their_messages_go_there(): void
+    {
+        Sanctum::actingAs($this->owner(), ['staff']);
+        $id = $this->postJson('/api/customers/quick', ['no_phone' => true, 'name' => 'Akuru Office', 'email' => 'Office@Akuru.test'])
+            ->assertCreated()->json('customer.id');
+        $customer = Customer::findOrFail($id);
+        $this->assertSame('office@akuru.test', $customer->email);
+
+        // One customer to an email.
+        $this->postJson('/api/customers/quick', ['no_phone' => true, 'name' => 'Another', 'email' => 'office@akuru.test'])
+            ->assertStatus(422)->assertJsonValidationErrors('email');
+
+        // The email copy finds them by their stand-in, with or without the customer named on the text.
+        $copier = app(\App\Domains\Notifications\Services\SmsEmailCopier::class);
+        $this->assertTrue($copier->canEmail('customer_credit_repayment', null, $customer->phone));
+        $this->assertFalse($copier->canEmail('customer_credit_repayment', null, NoPhone::create('No Email')->phone));
+    }
+
     public function test_a_campaign_leaves_them_out(): void
     {
         NoPhone::create('Akuru Office');

@@ -145,6 +145,19 @@ class CustomerController extends Controller
         return response()->json(['customer' => $customer->fresh()]);
     }
 
+    /** An email typed for a customer being added: one customer to an email. */
+    private const NEW_EMAIL_RULE = ['sometimes', 'nullable', 'email', 'max:120', 'unique:customers,email'];
+
+    private const NEW_EMAIL_WORDS = ['email.unique' => 'Another customer already has this email.'];
+
+    /** @param array<string, mixed> $data */
+    private static function typedEmail(array $data): ?string
+    {
+        $email = strtolower(trim((string) ($data['email'] ?? '')));
+
+        return $email === '' ? null : $email;
+    }
+
     public function quickCreate(Request $request)
     {
         if (!$request->user()?->tokenCan('staff')) {
@@ -153,8 +166,11 @@ class CustomerController extends Controller
 
         // A customer with no phone (Admin → Customers → Add customer): known by name alone.
         if ($request->boolean('no_phone')) {
-            $named = $request->validate(['name' => 'required|string|min:2|max:120']);
-            $customer = NoPhone::create(trim($named['name']));
+            $named = $request->validate([
+                'name' => 'required|string|min:2|max:120',
+                'email' => self::NEW_EMAIL_RULE,
+            ], self::NEW_EMAIL_WORDS);
+            $customer = NoPhone::create(trim($named['name']), self::typedEmail($named));
             app(AuditLogService::class)->log('customer.quick_created', 'Customer', $customer->id, [], $customer->toArray(), ['no_phone' => true], $request);
 
             return response()->json(['customer' => $customer->fresh()->loadCount('orders'), 'created' => true], 201);
@@ -163,14 +179,21 @@ class CustomerController extends Controller
         $data = $request->validate([
             'phone' => ['required', 'string', 'max:30', new MaldivesPhone],
             'name' => 'nullable|string|max:120',
+            // Taken only for a customer this call makes: an existing one keeps their own.
+            'email' => ['sometimes', 'nullable', 'email', 'max:120'],
         ]);
 
         $phone = MaldivesPhone::normalize($data['phone']);
+        $email = self::typedEmail($data);
+        if ($email !== null && !Customer::where('phone', $phone)->exists()) {
+            $request->validate(['email' => self::NEW_EMAIL_RULE], self::NEW_EMAIL_WORDS);
+        }
 
         $customer = Customer::firstOrCreate(
             ['phone' => $phone],
             [
                 'name' => $data['name'] ?? null,
+                'email' => $email,
                 'loyalty_points' => 0,
                 'tier' => 'bronze',
                 'is_active' => true,

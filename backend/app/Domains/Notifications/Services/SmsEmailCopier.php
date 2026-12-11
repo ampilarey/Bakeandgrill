@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Notifications\Services;
 
 use App\Domains\Customers\Support\MessageChoices;
+use App\Domains\Customers\Support\NoPhone;
 use App\Domains\Notifications\DTOs\SmsMessage;
 use App\Domains\Notifications\Support\AlertOnce;
 use App\Domains\Notifications\Support\NotificationChannels;
@@ -221,6 +222,14 @@ class SmsEmailCopier
             if ($email !== null) {
                 return [$email, 'customer', $sms->customerId];
             }
+        }
+
+        // A customer with no phone is addressed by their stand-in: their email is all there is.
+        if (NoPhone::is($normalizedPhone)) {
+            $c = Customer::query()->where('phone', $normalizedPhone)->first();
+            $email = $c !== null ? $this->clean($c->email) : null;
+
+            return $email !== null ? [$email, 'customer', (int) $c->id] : null;
         }
 
         $local = substr(preg_replace('/\D/', '', $normalizedPhone) ?? '', -7);

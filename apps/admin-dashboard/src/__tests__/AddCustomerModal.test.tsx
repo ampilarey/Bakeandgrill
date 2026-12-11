@@ -70,9 +70,13 @@ describe('AddCustomerModal', () => {
     fireEvent.click(screen.getByTestId('add-customer-save'));
     expect(make).not.toHaveBeenCalled();
     type('add-customer-name', 'Akuru Office');
+    type('add-customer-email', 'not an email');
+    fireEvent.click(screen.getByTestId('add-customer-save'));
+    expect(make).not.toHaveBeenCalled();
+    type('add-customer-email', 'office@akuru.test');
     fireEvent.click(screen.getByTestId('add-customer-save'));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(11, ''));
-    expect(make).toHaveBeenCalledWith({ no_phone: true, name: 'Akuru Office' });
+    expect(make).toHaveBeenCalledWith({ no_phone: true, name: 'Akuru Office', email: 'office@akuru.test' });
   });
 
   it('offers no credit box to someone who may not approve credit', () => {

@@ -19,6 +19,7 @@ export function AddCustomerModal({
 }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   // An office or a person with no mobile: known by name alone, never texted.
   const [noPhone, setNoPhone] = useState(false);
   const [limit, setLimit] = useState('');
@@ -30,6 +31,7 @@ export function AddCustomerModal({
     const amount = limit.trim() === '' ? null : parseFloat(limit);
     if (noPhone && name.trim().length < 2) { setError('Type the name: with no phone it is how they are found.'); return; }
     if (!noPhone && phone.trim() === '') { setError('Type the phone number, or switch on No phone number.'); return; }
+    if (email.trim() !== '' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { setError('That email does not look right.'); return; }
     if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) {
       setError('The credit limit must be more than 0, or leave it empty.');
       return;
@@ -40,8 +42,8 @@ export function AddCustomerModal({
     let created: boolean;
     try {
       const res = await quickCreateCustomer(noPhone
-        ? { no_phone: true, name: name.trim() }
-        : { phone: phone.trim(), name: name.trim() || undefined });
+        ? { no_phone: true, name: name.trim(), email: email.trim() || undefined }
+        : { phone: phone.trim(), name: name.trim() || undefined, email: email.trim() || undefined });
       id = res.customer.id;
       created = res.created;
     } catch (e) {
@@ -80,12 +82,15 @@ export function AddCustomerModal({
         </label>
         {noPhone && (
           <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-secondary)' }}>
-            They are found by name. No receipt, reminder or pay link can be texted to them, and they cannot
-            sign in to the order app, until a number is added on their card.
+            They are found by name. Nothing can be texted to them, and they cannot sign in to the order app,
+            until a number is added on their card. With an email below, their receipts, bills and reminders
+            go there.
           </p>
         )}
         <Input label={noPhone ? 'Name' : 'Name (optional)'} data-testid="add-customer-name"
           value={name} onChange={setName} />
+        <Input label="Email (optional)" data-testid="add-customer-email" type="email" inputMode="email"
+          autoCapitalize="none" value={email} onChange={setEmail} placeholder="name@example.com" />
         {canCredit && (
           <>
             <Input label="Credit limit (MVR, optional)" data-testid="add-customer-limit"

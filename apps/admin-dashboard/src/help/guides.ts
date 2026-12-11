@@ -249,18 +249,18 @@ export const GUIDES: Guide[] = [
     open: { to: '/customers', label: 'Open Customers' },
     steps: [
       'Open Customers and tap + Add customer.',
-      'Type the phone and the name. For someone with no phone, switch on No phone number and type the name.',
+      'Type the phone and the name. For someone with no phone, switch on No phone number and type the name. Type their Email if they have one.',
       'To let them buy on credit, type the Credit limit (MVR) and pick the Payment terms. Leave it empty for no credit.',
       'Tap Add customer. Their card opens so you can check it.',
     ],
     notes: [
       'For someone already on the list: open them, tap View Customer 360, and in Credit fill Approve credit limit (MVR), then Approve for credit.',
       'A number that is already a customer is opened, not changed.',
-      'A customer with no phone gets no texts and cannot sign in to the order app. They are found by name, and a number is added later from their card with Change Phone Number.',
+      'A customer with no phone gets no texts and cannot sign in to the order app. With an email, their receipts, bills and reminders go there; the email is changed later from their row on Customers. They are found by name, and a number is added later from their card with Change Phone Number.',
       'The largest limit allowed is in Settings → Credit & wallet. A limit above it is set from the Credit section, with a reason.',
       'A shop that sells for you is added under Wholesale → Add shop instead.',
     ],
-    words: 'new customer add create credit limit approve account terms no phone without mobile number',
+    words: 'new customer add create credit limit approve account terms no phone without mobile number email',
   },
   {
     id: 'credit-repayments',

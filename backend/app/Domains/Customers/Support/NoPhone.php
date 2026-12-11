@@ -30,12 +30,13 @@ final class NoPhone
         return self::PREFIX . $customerId . ')';
     }
 
-    /** A new customer known by name alone. */
-    public static function create(string $name): Customer
+    /** A new customer known by name alone, with an email when they have one. */
+    public static function create(string $name, ?string $email = null): Customer
     {
         $customer = Customer::create([
             'phone' => self::PREFIX . 'new ' . Str::lower(Str::random(12)) . ')',
             'name' => $name,
+            'email' => $email,
             'loyalty_points' => 0,
             'tier' => 'bronze',
             'is_active' => true,

@@ -2420,7 +2420,11 @@ reminder. `SmsService::send()` never calls the provider for a stand-in: the log 
 still goes; campaigns leave them out (`BulkSmsService::audienceQuery`) and a direct text from their card is refused in
 words. The till starts its number boxes empty for them (`utils/textablePhone.ts`). Credit and the wallet work as for
 anyone; they cannot sign in to the order app, which needs a phone for every order, until Change Phone Number puts a real
-one on. `CustomerWithoutPhoneTest`, `textablePhone.test.ts`.
+one on. **Email in the phone's place** (owner, same day: "Can use email instead" → "Go"): the form's Email (optional) box
+goes with either kind of customer (`email` on `POST /customers/quick`, kept only for a customer that call makes, one
+customer to an email), and `SmsEmailCopier::recipient()` finds a no-phone customer by their stand-in, so every message
+with an email copy reaches them by email whether or not the sender named the customer. The order app still needs a
+phone. `CustomerWithoutPhoneTest`, `textablePhone.test.ts`.
 
 ## Finding an order by its day and amount
 
