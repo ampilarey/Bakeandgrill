@@ -388,7 +388,13 @@ export const GUIDES: Guide[] = [
       'Tap Upload and pick the photo. On a computer you can also drag the photo onto the box.',
       'Crop it and save.',
     ],
-    words: 'picture image upload photo drag drop',
+    notes: [
+      'One picture stands for a dish everywhere: the starred photo under Gallery photos and video. With no gallery photo, it is the Main photo.',
+      'So the menu, the till, the TV, offers, the newsletter and posters all show the same picture.',
+      'The Thumbnail cut-out is extra: it is drawn over a circle on the menu cards and on the till tile only.',
+      'A customer who opens the dish, on the website or in the order app, sees every gallery photo and the video.',
+    ],
+    words: 'picture image upload photo drag drop gallery video main starred cut-out thumbnail which shows where',
   },
   {
     id: 'menu-sold-out',

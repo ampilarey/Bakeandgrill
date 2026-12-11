@@ -501,6 +501,7 @@ class AiSuggestions
         }
         $busy = $this->busy('photo_generate');
         $items = Item::query()->where('is_active', true)->where(fn ($q) => $q->whereNull('image_url')->orWhere('image_url', ''))
+            ->whereDoesntHave('photos')
             ->withCount(['orderItems as sold_lately' => fn ($q) => $q->where('created_at', '>=', now()->subDays(30))])
             ->orderByDesc('sold_lately')->orderBy('name')->limit(60)->get()
             ->reject(fn (Item $i) => isset($busy["item:{$i->id}"]))->take(self::MADE_A_LOOK);

@@ -464,6 +464,7 @@ final class SignageResolver
                     'category_id', 'short_description',
                 ])
                 ->selectSub(ItemSales::soldSubquery(), 'sales_30d')
+                ->with('photos')
                 ->orderByDesc('sales_30d')
                 ->orderBy('id')
                 ->limit($limit)
@@ -479,10 +480,11 @@ final class SignageResolver
             'name' => $i->name,
             'name_dv' => $i->name_dv,
             'base_price' => (float) $i->base_price,
-            'image_url' => $i->image_url,
-            'thumb_url' => $i->thumb_url,
-            'image_webp_url' => $i->getAttribute('image_webp_url'),
-            'thumb_webp_url' => $i->getAttribute('thumb_webp_url'),
+            // The starred gallery photo, else the main photo, as on the menu.
+            'image_url' => ($pic = \App\Support\ItemPicture::of($i))['url'],
+            'thumb_url' => $pic['thumb'],
+            'image_webp_url' => $pic['webp'],
+            'thumb_webp_url' => $pic['thumb_webp'],
             'category_id' => $i->category_id,
             'short_description' => $i->short_description,
             'sales_30d' => (int) round((float) ($i->sales_30d ?? 0)),

@@ -19,6 +19,9 @@ class ItemPhotoObserver
             $photo->url,
             $photo->original_url,
             $photo->getAttribute('thumb_url'),
+            // The WebP copies were left on the disk (photo audit, 2026-12-11).
+            $photo->getAttribute('image_webp_url'),
+            $photo->getAttribute('thumb_webp_url'),
             $photo->getAttribute('poster_url'),
         ], static fn ($u) => is_string($u) && $u !== '');
 

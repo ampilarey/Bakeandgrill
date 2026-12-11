@@ -91,7 +91,7 @@ final class PosterContent
             // Poster-grade upload first, then the dish's full-size original, then its small web crop (docs/POSTER_PLAN.md § 7).
             'photo' => ($photo = self::photoSource($slots, $item))['path'],
             'photo_source' => $photo['source'],
-            'photo_url' => $item?->image_url,
+            'photo_url' => \App\Support\ItemPicture::of($item)['url'],
             'rows' => self::rows($poster, $category),
             'hours' => self::hours(),
             'price_live' => $price['text'] ?? '',
@@ -315,11 +315,13 @@ final class PosterContent
         if ($upload !== null) {
             return ['path' => $upload, 'source' => 'upload'];
         }
-        $master = self::photoFile($item?->image_original_url);
+        // The dish's picture is its starred gallery photo, else its main photo (photo audit, 2026-12-11).
+        $picture = \App\Support\ItemPicture::of($item);
+        $master = $picture['original'] !== $picture['url'] ? self::photoFile($picture['original']) : null;
         if ($master !== null) {
             return ['path' => $master, 'source' => 'master'];
         }
-        $crop = self::photoFile($item?->image_url);
+        $crop = self::photoFile($picture['url']);
 
         return ['path' => $crop, 'source' => $crop !== null ? 'crop' : null];
     }

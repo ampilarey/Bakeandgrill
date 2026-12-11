@@ -67,7 +67,7 @@ final class CatalogFeed
         return Cache::remember('catalog-feed:' . md5($version), now()->addMinutes(30), function (): array {
             $rows = [];
             $items = Item::query()->where('is_active', true)
-                ->with(['category:id,name', 'variants' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')])
+                ->with(['category:id,name', 'photos', 'variants' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')])
                 ->orderBy('id')->get();
             foreach ($items as $item) {
                 if ($item->isComingSoon() || (float) $item->base_price <= 0 && $item->variants->isEmpty()) {
@@ -78,7 +78,7 @@ final class CatalogFeed
                     'group' => 'item-' . $item->id,
                     'description' => self::text((string) ($item->description ?: $item->short_description ?: $item->name)),
                     'link' => url('/menu/' . $item->id),
-                    'image' => self::absolute((string) ($item->image_original_url ?: $item->image_url)),
+                    'image' => self::absolute((string) (\App\Support\ItemPicture::of($item)['original'] ?? '')),
                     'category' => (string) ($item->category?->name ?? ''),
                 ];
                 $name = (string) ($item->card_name ?: $item->name);

@@ -58,6 +58,21 @@
 /* <picture> is an inline wrapper with no size of its own — without this the
    img sizes against a shrink-to-fit box and object-fit has nothing to cover. */
 .menu-item-hero picture { display: block; width: 100%; height: 100%; }
+/* The gallery: one slide in the hero, its small pictures in a wrapping row beneath. */
+.menu-item-slide { width: 100%; height: 100%; }
+.menu-item-slide[hidden] { display: none; }
+.menu-item-hero video { width: 100%; height: 100%; object-fit: cover; display: block; background: #1C1408; }
+.menu-item-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: -0.55rem 0 1.15rem; }
+.menu-item-thumb {
+    position: relative; width: 64px; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; cursor: pointer;
+    border: 2px solid transparent; border-radius: 8px; background: var(--color-surface-alt, #F3EAE1);
+}
+.menu-item-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.menu-item-thumb.is-on { border-color: var(--amber, #B74B0C); }
+.menu-item-thumb-play {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #fff; background: rgba(28, 20, 8, 0.35);
+}
 .menu-item-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* A real photo fills the hero — cropping a plate of food is fine. The site
    stand-in is the logo, and cropping that slices the flame off the top and the

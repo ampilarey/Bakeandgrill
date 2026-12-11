@@ -54,6 +54,28 @@
     $photoIsPlaceholder = (bool) ($chosen['placeholder'] ?? false);
     // A dish whose only picture is its cut-out shows that, whole, on its backdrop.
     $cutoutOnly = (bool) ($chosen['cutout_only'] ?? false);
+    // The gallery, starred photo first, at full size, with its videos (photo audit, 2026-12-11: the website's
+    // opened dish showed one small picture while the order app showed the whole gallery and played the video).
+    $abs = fn ($u) => \App\Support\PublicMediaUrl::absolute(is_string($u) && $u !== '' ? $u : null);
+    $slides = [];
+    foreach ($item->photos->sort(fn ($a, $b) => (bool) $a->is_primary !== (bool) $b->is_primary ? ($a->is_primary ? -1 : 1) : $a->sort_order <=> $b->sort_order) as $ph) {
+        if ($ph->isVideo()) {
+            $poster = $abs($ph->poster_url ?: $ph->thumb_url);
+            if ($abs($ph->url)) {
+                $slides[] = ['video' => true, 'src' => $abs($ph->url), 'poster' => $poster, 'thumb' => $poster, 'webp' => null, 'alt' => $ph->alt_text];
+            }
+
+            continue;
+        }
+        if ($abs($ph->url)) {
+            $slides[] = ['video' => false, 'src' => $abs($ph->url), 'poster' => null, 'thumb' => $abs($ph->thumb_url ?: $ph->url), 'webp' => $abs($ph->image_webp_url), 'alt' => $ph->alt_text];
+        }
+    }
+    // With no gallery the one picture is drawn at its full size, never from the card's small copy.
+    if ($slides === [] && $photo && ! $photoIsPlaceholder && ! $cutoutOnly) {
+        $photo = $chosen['full'] ?? $photo;
+        $webp = null;
+    }
     $variants = $item->variants->where('is_active', true)->sortBy('sort_order')->values();
     $dietary = array_values(array_filter((array) ($item->dietary_tags ?? [])));
     $allergens = array_values(array_filter((array) ($item->allergens ?? [])));
@@ -108,7 +130,20 @@
 
     <div class="menu-item-hero @if($cutoutOnly)menu-item-hero--cutout @elseif($photo && $photoIsPlaceholder)menu-item-hero--placeholder @endif"
          @if($cutoutOnly) style="--cutout-color: {{ $chosen['backdrop']['color'] ?? '#F3EAE1' }}; --cutout-alpha: {{ number_format(($chosen['backdrop']['strength'] ?? 100) / 100, 2, '.', '') }};" @endif>
-        @if($cutoutOnly)
+        @if($slides !== [])
+            @foreach($slides as $n => $slide)
+                <div class="menu-item-slide" data-slide="{{ $n }}" @if($n > 0) hidden @endif>
+                    @if($slide['video'])
+                        <video src="{{ $slide['src'] }}" @if($slide['poster']) poster="{{ $slide['poster'] }}" @endif controls muted loop playsinline preload="none"></video>
+                    @else
+                        <picture>
+                            @if($slide['webp'])<source srcset="{{ $slide['webp'] }}" type="image/webp">@endif
+                            <img src="{{ $slide['src'] }}" alt="{{ $slide['alt'] ?: $iname['text'] }}" width="1200" height="900" @if($n > 0) loading="lazy" @endif>
+                        </picture>
+                    @endif
+                </div>
+            @endforeach
+        @elseif($cutoutOnly)
             <picture>
                 @if($chosen['cutout_webp'] ?? null)<source srcset="{{ $chosen['cutout_webp'] }}" type="image/webp">@endif
                 <img src="{{ $chosen['cutout'] }}" alt="{{ $iname['text'] }}" width="640" height="480" data-cutout="1">
@@ -126,6 +161,38 @@
         @endif
         @include('partials.menu-favourite', ['item' => $item, 'favouriteIds' => $favouriteIds ?? []])
     </div>
+    @if(count($slides) > 1)
+        <div class="menu-item-thumbs" data-testid="item-gallery" role="group" aria-label="{{ __('More photos') }}">
+            @foreach($slides as $n => $slide)
+                <button type="button" class="menu-item-thumb @if($n === 0) is-on @endif" data-show="{{ $n }}" aria-label="{{ __('Photo') }} {{ $n + 1 }}" @if($n === 0) aria-current="true" @endif>
+                    @if($slide['thumb'])<img src="{{ $slide['thumb'] }}" alt="" width="80" height="60" loading="lazy">@endif
+                    @if($slide['video'])<span class="menu-item-thumb-play" aria-hidden="true">{!! \App\Support\UiIcon::svg('play', 14) !!}</span>@endif
+                </button>
+            @endforeach
+        </div>
+        <script>
+        (function () {
+            var hero = document.querySelector('.menu-item-hero');
+            var thumbs = document.querySelectorAll('.menu-item-thumb');
+            if (!hero || !thumbs.length) return;
+            thumbs.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var n = btn.getAttribute('data-show');
+                    hero.querySelectorAll('.menu-item-slide').forEach(function (slide) {
+                        var on = slide.getAttribute('data-slide') === n;
+                        slide.hidden = !on;
+                        var video = slide.querySelector('video');
+                        if (video && !on) video.pause();
+                    });
+                    thumbs.forEach(function (other) {
+                        other.classList.toggle('is-on', other === btn);
+                        if (other === btn) other.setAttribute('aria-current', 'true'); else other.removeAttribute('aria-current');
+                    });
+                });
+            });
+        })();
+        </script>
+    @endif
 
     @if(! $itemAvailable)
         <div class="menu-item-unavailable" data-testid="item-unavailable">

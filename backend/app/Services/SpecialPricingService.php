@@ -61,6 +61,8 @@ class SpecialPricingService
         $with = [
             'item:id,name,base_price,has_variants,image_url',
             'item.variants:id,item_id,name,price,is_active,sort_order',
+            // The dish's picture is its starred gallery photo, else its main photo.
+            'item.photos',
         ];
         if (Schema::hasTable('daily_special_variants')) {
             $with[] = 'variantOverrides';
@@ -214,7 +216,7 @@ class SpecialPricingService
             'variant_id' => $variantId,
             'item_name' => $item->name,
             'variant_name' => $variantName,
-            'item_image' => $item->display_image_url ?? $item->image_url,
+            'item_image' => \App\Support\ItemPicture::of($item)['url'],
             'badge_label' => $this->resolveBadgeLabel($special, $pct),
             'discount_pct' => $pct,
             'original_price' => $catalogPrice,

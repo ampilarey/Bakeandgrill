@@ -98,7 +98,8 @@ class OcrProviderTest extends TestCase
         $this->assertCount(3, $lines, 'the sums, the cash and the change are not goods');
         $this->assertSame($cola->id, $lines[0]['item_id']);
         $this->assertEqualsWithDelta(24, $lines[0]['quantity'], 0.001);
-        $this->assertEqualsWithDelta(12.5, $lines[0]['unit_price'], 0.001);
+        // The rows are before GST and the GST stands at the foot: it is put into the lines, so they come to the total paid.
+        $this->assertEqualsWithDelta(13.5, $lines[0]['unit_price'], 0.001);
         $this->assertFalse($lines[0]['unsure']);
         $this->assertNull($lines[1]['item_id'], 'a product not on file is left for the person');
         $this->assertSame('Garlic paste 1kg', $lines[1]['name']);

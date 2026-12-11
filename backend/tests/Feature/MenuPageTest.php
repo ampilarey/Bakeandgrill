@@ -690,7 +690,8 @@ class MenuPageTest extends TestCase
 
         $html = $this->get('/menu/' . $item->id)->assertOk()->getContent();
 
-        $this->assertStringContainsString('bajiya-thumb.jpg', $html);
+        // The opened dish draws the full-size photo, never the card's small copy (photo audit, 2026-12-11).
+        $this->assertMatchesRegularExpression('#<img src="https://cdn\.example\.com/bajiya\.jpg"#', $html);
         $this->assertDoesNotMatchRegularExpression(
             '#<div class="menu-item-hero [^"]*menu-item-hero--placeholder#',
             $html,

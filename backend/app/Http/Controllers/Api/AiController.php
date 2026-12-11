@@ -237,6 +237,7 @@ class AiController extends Controller
         // No assistant in this one: the dishes with no photo, the ones that sell most first, so the next photo taken is the one that matters.
         $noPhoto = isset($mine['photo_generate'])
             ? \App\Models\Item::query()->where('is_active', true)->where(fn ($q) => $q->whereNull('image_url')->orWhere('image_url', ''))
+                ->whereDoesntHave('photos')
                 ->withCount(['orderItems as sold_lately' => fn ($q) => $q->where('created_at', '>=', now()->subDays(30))])
                 ->orderByDesc('sold_lately')->orderBy('name')->limit(15)->get()
                 ->map(fn ($i) => ['id' => (int) $i->id, 'name' => (string) $i->name, 'sold' => (int) $i->sold_lately])->all()

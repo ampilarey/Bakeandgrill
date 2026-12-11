@@ -829,6 +829,25 @@ that cut-out, whole, on the card's backdrop (owner, 2026-11-15: Frozen Momo's ca
 dish the logo): `cutout_only` from `ItemDisplayPhoto` on the website's dish and offer pages, `cutoutOnlySrc` in the order
 app's `ItemSheet`; a dish with a photo of its own still opens on the photo.
 
+## One picture stands for a dish
+
+Photo audit (owner, 2026-12-11: "What photo does both menu displays show? Now there is main photo, thumbnail, gallery
+photo and video" → "Can u audit this fully" → "Go"). The menu cards showed the starred gallery photo while the till, the
+TV, offers, specials, the newsletter, the catalogue feeds and posters read the main photo alone, so a dish with gallery
+photos and no main photo was fine on the menu and blank everywhere else, and two pictures could stand for one dish.
+**The rule, in one place: `App\Support\ItemPicture::of($item)`**: the starred gallery photo (else the first ready one, a
+video by its still), else the main photo; `url`, `thumb`, `webp`, `thumb_webp`, `original`, `from`. `PosMenuBuilder`,
+`SignageResolver`'s Bestsellers, `OffersService`, `SpecialPricingService`, `Newsletter`, `CatalogFeed` and
+`PosterContent::photoSource()` read it (each eager-loads `photos`), and the assistant's "no photo" lists leave out a dish
+with a gallery photo (`whereDoesntHave('photos')`). The menu cards keep `ItemDisplayPhoto` (the same order, with the site's
+stand-in and the cut-out). The cut-out is never this picture: it is for menu cards and till tiles only. **The website's
+opened dish** (`menu-item.blade.php`) shows the gallery as the order app does: starred first, each at full size, a video as
+`<video controls muted loop playsinline preload="none">` with its still, small pictures in a wrapping row beneath
+(`.menu-item-thumbs`, `data-testid="item-gallery"`) that swap the slide; with no gallery the main photo is drawn from its
+full size, never the 400 × 300 card copy. Deleting a gallery photo removes its two WebP copies too (`ItemPhotoObserver`).
+The Photos tab's "Which picture shows where" says this. A new screen that shows a dish's photo asks `ItemPicture`, never
+`image_url` by itself. `OnePictureForADishTest`.
+
 ## Dhivehi addresses on the website
 
 iruali import plan, feature 3b, part 1 (2026-10-18). With **"Dhivehi on the website and in the

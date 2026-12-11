@@ -17,8 +17,8 @@ import { inputFont } from '../../utils/cssVars';
  * (owner, 2026-10-01: "make it clear which pic is for pos and which is for
  * menu and where more pic and video is shown and how is shown").
  *
- *   1. Main photo        the item's one plain photo: POS, signage, offers,
- *                        and the menu cards when nothing below exists
+ *   1. Main photo        the dish's picture everywhere while the gallery is empty
+ *                        (photo audit, 2026-12-11: the starred gallery photo, else this)
  *   2. Thumbnail cut-out the see-through PNG for the two menu pages' cards
  *                        (over a circle) and the POS tile (no circle)
  *   3. Gallery & video   what a customer sees after opening the item
@@ -41,7 +41,7 @@ export function PhotosTab({
         <PictureSection
           number={1}
           title="Main photo"
-          shows="POS tile and its item sheet, TV signage, offers and specials, social cards. Also the menu cards and shared links when there is no cut-out or gallery photo. Saved with the item (Save Item)."
+          shows="The dish's picture everywhere while the gallery below is empty: menu, till, TV, offers, newsletter, posters. Once the gallery has a photo, the starred one takes its place. Saved with the item (Save Item)."
           testId="photos-main-section"
         >
           <ImageUploadField
@@ -64,7 +64,7 @@ export function PhotosTab({
       <PictureSection
         number={3}
         title="Gallery photos and video"
-        shows="The slideshow a customer sees after tapping the item on the website or in the order app, in this order. The starred photo is also the card photo when there is no cut-out, and the picture a shared link shows. Not used on the POS or signage."
+        shows="The slideshow a customer sees after opening the item on the website or in the order app, in this order. The starred photo is the dish's picture everywhere else too: menu cards with no cut-out, the till, TV, offers, newsletter, posters and shared links."
         testId="photos-gallery-section"
       >
         {itemId ? <Gallery itemId={itemId} /> : <SaveFirst what="gallery photos and video" />}
@@ -87,8 +87,8 @@ function WhereEachShows() {
         <tbody>
           {row('Menu card (website, order app)', 'Cut-out over a circle. Otherwise the starred gallery photo. Otherwise the main photo.')}
           {row('Opened item (website, order app)', 'Gallery photos and video as a slideshow. Otherwise the main photo.')}
-          {row('POS tile', 'Cut-out on the tile colour, no circle. Otherwise the main photo.')}
-          {row('TV signage, offers, social cards', 'Main photo.')}
+          {row('POS tile', 'Cut-out on the tile colour, no circle. Otherwise the starred gallery photo. Otherwise the main photo.')}
+          {row('TV signage, offers, specials, newsletter, posters, shared links', 'The starred gallery photo. Otherwise the main photo.')}
         </tbody>
       </table>
     </div>

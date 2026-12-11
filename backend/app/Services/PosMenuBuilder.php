@@ -53,6 +53,7 @@ class PosMenuBuilder
         $query = Item::query()
             ->with([
                 'category:id,name',
+                'photos',
                 'variants',
                 'modifiers',
                 'packagingOptions',
@@ -190,7 +191,8 @@ class PosMenuBuilder
                 // It was never sent, so that fallback could not fire at all —
                 // scanning while the connection was down did nothing.
                 'barcode' => $item->barcode,
-                'image_url' => $item->display_image_url,
+                // The starred gallery photo, else the main photo: the picture the menu shows too.
+                'image_url' => \App\Support\ItemPicture::of($item)['url'],
                 // See-through thumbnail for the tile, drawn on the tile's own
                 // colour with no circle (owner, 2026-10-01: the circle is for
                 // the two menu pages). The tile keeps the photo otherwise.

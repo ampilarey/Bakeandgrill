@@ -116,7 +116,7 @@ class OffersService
                         ],
                         '/menu?item=' . $item->id,
                         $item->name,
-                        $item->display_image_url,
+                        \App\Support\ItemPicture::of($item)['url'],
                         $effective,
                         $catalog,
                     );
