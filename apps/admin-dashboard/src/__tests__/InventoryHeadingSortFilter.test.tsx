@@ -61,7 +61,7 @@ vi.mock('../api', () => ({
 
 /** The item names in the order the table shows them. */
 const listed = () => screen.getAllByRole('row')
-  .filter((r) => r.querySelector('td'))
+  .filter((r) => r.closest('tbody') && r.querySelector('td'))
   .map((r) => r.querySelector('td')!.textContent?.split('Buys as')[0].replace('Archived', '').trim());
 
 async function show() {

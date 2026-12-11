@@ -2141,6 +2141,14 @@ table td[colspan] > div:only-child { position: sticky; left: 0; max-width: calc(
 .page-header-breadcrumb { display: none; }
 .page-header-title { font-size: 1.2rem; line-height: 1.25; }
 .page-header-subtitle { font-size: 0.8125rem; margin-top: 0.15rem; }
+/*
+ * Admin audit, 2026-12-11 (owner: "Go"): a title that only repeats the top bar is kept for screen
+ * readers and taken off the phone's screen; a title that says more (a shop's name) stays. It comes
+ * back with the breadcrumb from 768px, where the bar no longer names the page.
+ */
+.page-header-title--repeat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.page-header:has(.page-header-title--repeat) { padding-top: 0; }
+.page-header-title--repeat + .page-header-subtitle { margin-top: 0; }
 /* A form's single primary action reaches across the phone, as a thumb does. */
 .mobile-full-btn { width: 100%; justify-content: center; }
 /* Cards: 16px a side on a phone rather than 20 (ui/Card; SharedUI Card above). */
@@ -2194,6 +2202,9 @@ table td[colspan] > div:only-child { position: sticky; left: 0; max-width: calc(
   .page-header--embedded { margin-bottom: 0.75rem; }
   .page-header-breadcrumb { display: flex; }
   .page-header-title { font-size: 1.35rem; line-height: revert-layer; }
+  .page-header-title--repeat { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .page-header:has(.page-header-title--repeat) { padding-top: revert-layer; }
+  .page-header-title--repeat + .page-header-subtitle { margin-top: 0.25rem; }
   .page-header-subtitle { font-size: 0.875rem; margin-top: 0.25rem; }
   .mobile-full-btn { width: revert-layer; justify-content: revert-layer; }
   .admin-ui-card > .p-5,
@@ -6883,7 +6894,7 @@ table.qe-table[data-cards] tbody > tr > td[data-cell="select"]:not(.qe-col-selec
   gap: 3px;
 }
 .sms-cc-channel-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -7515,3 +7526,32 @@ table.is-table.is-table { display: none; }
 .mie-var-help { font-size: 12px; color: var(--color-text-muted); line-height: 1.5; }
 .mie-var-help summary { cursor: pointer; color: var(--color-text-secondary); padding: 4px 0; }
 .mie-var-help p { margin: 6px 0 0; }
+
+/* ── Admin audit, 2026-12-11 (owner: "Go"): less before the first box on a phone ───────────── */
+/* Business details: the note is one line until tapped, and a save bar with nothing to save is not
+   drawn; both are as they were from 768px. */
+.business-details-notice--short { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.business-details-status-row--quiet { display: none; }
+@media (min-width: 768px) {
+  .business-details-notice--short { display: block; overflow: visible; cursor: auto; }
+  .business-details-status-row--quiet { display: flex; }
+}
+/* The red health banner: one line on a phone until tapped, whole from 768px. */
+.health-banner-full { display: none; }
+.health-banner--open .health-banner-full { display: block; }
+.health-banner--open .health-banner-short { display: none; }
+@media (min-width: 768px) {
+  .health-banner-full { display: block; }
+  .health-banner-short { display: none; }
+}
+/* Help on a phone: a page's guides fold under its name. */
+.help-group-fold {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface);
+  color: var(--color-text); font: inherit; font-size: 14px; font-weight: 700; text-align: start; cursor: pointer;
+}
+/* A hub page whose title only repeats the phone's top bar leaves no gap where the header was. */
+.hub-page .page-header:has(.page-header-title--repeat):not(:has(.page-header-actions)) { margin-bottom: 0; padding: 0; }
+@media (min-width: 768px) {
+  .hub-page .page-header:has(.page-header-title--repeat):not(:has(.page-header-actions)) { margin-bottom: 1.5rem; padding: revert-layer; }
+}

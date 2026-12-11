@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { Link } from 'react-router-dom';
 import { fetchOrders, getDriverSettlementReport, type Order, type DriverSettlementReport, adminRequest } from '../api';
 import {
@@ -84,8 +85,7 @@ export function DeliveryPage() {
   useEffect(() => {
     void loadOrders(page);
     void loadDrivers();
-    const t = setInterval(() => void loadOrders(page), 30_000);
-    return () => clearInterval(t);
+    return everyWhileVisible(() => void loadOrders(page), 30_000);
   }, [page]);
 
   useEffect(() => {
@@ -367,8 +367,7 @@ function DriverLocationBadge({ orderId }: { orderId: number }) {
 
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 15_000);
-    return () => clearInterval(id);
+    return everyWhileVisible(() => void load(), 15_000);
   }, [load]);
 
   if (loading) return <p style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>Loading location…</p>;

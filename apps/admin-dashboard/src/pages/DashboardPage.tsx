@@ -35,6 +35,7 @@ import {
   Card, ErrorMsg, PageHeader, PageShell, SectionLabel, Spinner, StatCard, TD, TD_NOWRAP, TH, TableCard,
 } from '../components/SharedUI';
 import { SiteStatsSection } from '../components/SiteStatsSection';
+import { useSeen } from '../hooks/useSeen';
 import { SalesInsights } from '../components/dashboard/SalesInsights';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
@@ -354,7 +355,8 @@ export function DashboardPage() {
       return { orders, total: r.meta?.total ?? orders.length };
     },
     enabled: canOrders,
-    refetchInterval: canOrders ? 10_000 : false,
+    // 20 s, not 10 (admin audit, 2026-12-11): the till is where orders are worked; this is a glance.
+    refetchInterval: canOrders ? 20_000 : false,
   });
   const activeOrders = activeFeed.orders;
   const activeTotal = activeFeed.total;
@@ -454,9 +456,11 @@ export function DashboardPage() {
 
   const mtdFrom = monthStart();
   const mtdTo = today();
+  const [stockMark, stockSeen] = useSeen<HTMLElement>();
   const { data: spendRestock = null } = useQuery({
     queryKey: ['dashboard', 'spend-restock', mtdFrom, mtdTo],
-    enabled: canFinancialSummary,
+    // Shown only in Stock and buying, far down the page: asked for when that section comes near.
+    enabled: canFinancialSummary && stockSeen,
     queryFn: async () => {
       const [restock, spend] = await Promise.all([
         getRestockPlan(readRestockDefaults())
@@ -869,7 +873,7 @@ export function DashboardPage() {
 
       {/* ── 6. Stock and buying ── */}
       {canInventory && (
-        <section data-testid="dash-stock" style={{ marginBottom: 24 }}>
+        <section ref={stockMark} data-testid="dash-stock" style={{ marginBottom: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <SectionLabel>Stock and buying</SectionLabel>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>

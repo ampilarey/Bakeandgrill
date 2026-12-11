@@ -13,6 +13,9 @@ const KIND_WORDS: Record<PosterThemeKind, string> = { print: 'Print', screen: 'T
  * portrait screen) are two lists under one switch, since a design is drawn for
  * one or the other. "No template" keeps the classic purpose flow.
  */
+/** Up to this many designs the picker opens on All; past it, on the first category. */
+const OPEN_ON_ALL_UP_TO = 24;
+
 export function ThemePicker({ catalog, onPick, onClassic, classic }: {
   catalog: PosterThemeCatalog | null;
   onPick: (theme: PosterThemeSummary) => void;
@@ -21,7 +24,8 @@ export function ThemePicker({ catalog, onPick, onClassic, classic }: {
   classic: boolean;
 }) {
   const [kind, setKind] = useState<PosterThemeKind>('print');
-  const [category, setCategory] = useState<string>('all');
+  // What the reader picked; until then a long catalogue opens on its first category (below).
+  const [pickedCategory, setCategory] = useState<string | null>(null);
   const [style, setStyle] = useState<string>('all');
   const [q, setQ] = useState('');
 
@@ -31,6 +35,9 @@ export function ThemePicker({ catalog, onPick, onClassic, classic }: {
   // A server from before the TV designs sends no counts per kind: its categories are all print.
   const countOf = (c: PosterThemeCatalog['categories'][number]): number => (c.counts ? c.counts[kind] : (kind === 'print' ? c.count : 0));
   const categories = useMemo(() => (catalog?.categories ?? []).filter((c) => countOf(c) > 0), [catalog, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Admin audit, 2026-12-11: opening on All drew 136 designs, a page 23,000 px tall on a phone.
+  // A long catalogue opens on its first category; All is still the first tab, and search looks everywhere.
+  const category = pickedCategory ?? (ofKind.length > OPEN_ON_ALL_UP_TO && categories[0] ? categories[0].key : 'all');
   const hasScreens = (catalog?.themes ?? []).some((t) => kindOf(t) === 'screen');
   const query = q.trim().toLowerCase();
   const rows = useMemo(() => ofKind.filter((t) => {
@@ -46,10 +53,10 @@ export function ThemePicker({ catalog, onPick, onClassic, classic }: {
     ofKind.forEach((t) => { counts[t.style] = (counts[t.style] ?? 0) + 1; });
     return counts;
   }, [ofKind]);
-  // A category with nothing of this kind is not a tab; the list goes back to All.
+  // A category with nothing of this kind is not a tab; the list goes back to where it opens.
   useEffect(() => {
-    if (category !== 'all' && !categories.some((c) => c.key === category)) setCategory('all');
-  }, [categories, category]);
+    if (pickedCategory !== null && pickedCategory !== 'all' && !categories.some((c) => c.key === pickedCategory)) setCategory(null);
+  }, [categories, pickedCategory]);
 
   return (
     <section className="poster-picker" aria-label="Templates">

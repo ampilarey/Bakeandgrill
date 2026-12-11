@@ -5,7 +5,7 @@ import { useInbox } from '../hooks/useInbox';
 import type { StaffUser } from '../api';
 import { fetchLowStockItems } from '../api';
 import {
-  Bell, BellOff, ChevronLeft, ChevronRight, CircleHelp, Inbox, Info, Moon, Package, Search, ShoppingBag, Sun, TriangleAlert, UserCircle, X,
+  Bell, ChevronLeft, ChevronRight, CircleHelp, Inbox, Info, Moon, Package, Search, ShoppingBag, Sun, TriangleAlert, UserCircle, Volume2, VolumeX, X,
   type LucideIcon,
 } from 'lucide-react';
 import { isAudioEnabled, setAudioEnabled } from '../utils/audio';
@@ -385,7 +385,7 @@ export function AppShell({ user, onLogout, onLogoutEverywhere, children, onSearc
         title={audioOn ? 'Sound alerts ON — click to mute' : 'Sound alerts OFF — click to enable'}
         className={`admin-shell-icon-btn admin-shell-icon-btn--secondary${audioOn ? ' admin-shell-icon-btn--active' : ''}`}
       >
-        {audioOn ? <Bell size={16} /> : <BellOff size={16} />}
+        {audioOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
       </button>
       <HelpButton />
       <InboxButton />

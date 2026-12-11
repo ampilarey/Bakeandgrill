@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { AlertTriangle } from 'lucide-react';
 import { getSystemHealth, type SystemHealth, type SystemHealthComponent } from '../api';
 
@@ -99,21 +100,28 @@ export function SystemHealthBanner() {
     };
 
     void read();
-    const timer = setInterval(() => void read(), POLL_MS);
+    const stop = everyWhileVisible(() => void read(), POLL_MS);
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, []);
 
+  // On a phone the banner is one line until tapped (admin audit, 2026-12-11: with two things down
+  // it took a quarter of the screen on every page). From 768px it is whole, as before.
+  const [open, setOpen] = useState(false);
   const broken = brokenComponents(health);
   if (broken.length === 0) return null;
+  const names = broken.map(({ key }) => key.charAt(0).toUpperCase() + key.slice(1));
+  const short = `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} not running.`;
 
   return (
     <div
       role="alert"
       data-testid="system-health-banner"
+      className={`health-banner${open ? ' health-banner--open' : ''}`}
+      onClick={() => setOpen((v) => !v)}
       style={{
         background: 'var(--color-danger-bg)',
         borderBottom: '1px solid var(--color-danger)',
@@ -127,7 +135,10 @@ export function SystemHealthBanner() {
       }}
     >
       <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden />
-      <div>
+      <p className="health-banner-short" style={{ margin: 0 }} data-testid="system-health-banner-short">
+        <strong>{short}</strong> Tap for details.
+      </p>
+      <div className="health-banner-full">
         {broken.map(({ key, probe }) => {
           const since = sinceLabel(probe.last_run_at);
           return (

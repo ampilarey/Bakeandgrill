@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useCurrentUserPermissions } from '../hooks/usePermissions';
@@ -67,10 +68,11 @@ export default function DevicesPage() {
 
   // Auto-refresh pending every 8 seconds
   useEffect(() => {
-    const t = setInterval(async () => {
-      try { const r = await fetchPendingDevices(); setPending(r.devices ?? []); } catch { /* ignore */ }
+    return everyWhileVisible(() => {
+      void (async () => {
+        try { const r = await fetchPendingDevices(); setPending(r.devices ?? []); } catch { /* ignore */ }
+      })();
     }, 8000);
-    return () => clearInterval(t);
   }, []);
 
   const handleRegister = async () => {

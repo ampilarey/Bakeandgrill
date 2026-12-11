@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSeen } from '../hooks/useSeen';
 import { Globe, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { fetchSiteStats, type SiteStats } from '../api';
@@ -15,11 +16,15 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 export function SiteStatsSection() {
   const [stats, setStats] = useState<SiteStats | null>(null);
 
-  useEffect(() => {
-    fetchSiteStats().then(setStats).catch(() => setStats(null));
-  }, []);
+  // Asked for only when the reader scrolls near it: it sits at the foot of a long page.
+  const [mark, seen] = useSeen<HTMLDivElement>();
 
-  if (stats === null) return null;
+  useEffect(() => {
+    if (!seen) return;
+    fetchSiteStats().then(setStats).catch(() => setStats(null));
+  }, [seen]);
+
+  if (stats === null) return seen ? null : <div ref={mark} aria-hidden style={{ height: 1 }} />;
 
   return (
     <>

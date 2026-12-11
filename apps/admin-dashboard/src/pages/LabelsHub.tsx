@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SeeAlso } from '../components/SeeAlso';
 import { Search, Printer, FileDown, Pencil, Copy, Tag, Star } from 'lucide-react';
-import { HubPage, hubPermissions, type HubTab } from '../components/HubPage';
+import { HubPage, type HubTab } from '../components/HubPage';
+import { LABELS_ALIASES } from './hubAccess';
 import { MakeLabelWizard } from '../components/labels/MakeLabelWizard';
 import { StickerPrintPanel } from '../components/labels/StickerPrintPanel';
 import { BoxLabelPanel } from '../components/labels/BoxLabelPanel';
@@ -391,13 +392,7 @@ export const LABELS_TABS: HubTab[] = [
   { id: 'settings', label: 'Settings', under: 'setup', permissions: LP, desc: 'Which products print, shelf life, storage, the label wording, the ingredient glossary, nutrition and the label printer', render: () => <SetupTab part="settings" /> },
 ];
 
-export const LABELS_HUB_PERMISSIONS = hubPermissions(LABELS_TABS);
-
-// The print log's old address opens Batches, which is the same list.
-const LABELS_ALIASES = { history: 'batches' };
-
-/** Every address the hub answers on, one per tab: a tab left out here would open the dashboard instead. */
-export const LABELS_HUB_PATHS = ['labels', ...[...LABELS_TABS.map((t) => t.id), ...Object.keys(LABELS_ALIASES)].map((id) => `labels/${id}`)];
+export { LABELS_HUB_PERMISSIONS, LABELS_HUB_PATHS } from './hubAccess';
 
 export function LabelsHub() {
   return (

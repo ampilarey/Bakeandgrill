@@ -2173,6 +2173,33 @@ screens wait to be paired, one never seen for a week is forgotten by `signage:ch
 Remove for any TV (`DELETE /admin/signage/devices/{device}`, audited). A TV that goes quiet while the shop is closed
 (`OpeningHoursService::isOpenNow()`) is not reported until the shop is open and it is still off. `SignageAuditTest`.
 
+## Admin: what loads, what polls, what a phone shows first
+
+Admin audit, 2026-12-11 (owner: "audit admin layout and everything… better performance and layout for mobile and
+desktop" → "Go"). **The first script is small and stays small**: `App.tsx` reads who may open a hub, and the addresses
+it answers on, from `pages/hubAccess.ts` (plain data, never a page or component import); it used to read them from
+`LabelsHub.tsx` and `PurchasingPage.tsx`, which put the whole Labels section and Purchasing's settings in every visit's
+first download (846 KB, now 190 KB). A new hub's permissions that `App.tsx` needs go into `hubAccess.ts`, with a test
+that holds them to the hub's tabs as `LabelsHub.routes.test.ts` does. React, the router and react-query are the `vendor`
+file, picked by path in `vite.config.ts` (the name list missed `react-dom/client`). **A timer rests while the tab is
+hidden**: `utils/whileVisible.ts` `everyWhileVisible(run, ms)` skips ticks while hidden and makes up one on return;
+every page poll uses it (react-query's `refetchInterval` already rests), never a bare `setInterval` that asks the
+server. `useInbox` is one fetch and one timer however many screens show it. **A section far down a long page asks when
+it comes near**: `hooks/useSeen.ts` (true from the start where there is no IntersectionObserver, so tests and old
+browsers load everything); the dashboard's spend and restock read and All time use it, and its open orders are asked
+every 20 s. The poster designs open on the first category once there are more than 24 (`OPEN_ON_ALL_UP_TO` in
+`ThemePicker.tsx`); All and search still show every one. **On a phone the first screen is the page's work**: a
+`PageHeader` title that only repeats the top bar (`repeatsTopBar()`: the menu page's own name, or the menu page itself)
+is kept for screen readers and not drawn below 768px, while a title that says more (a shop's name) stays; this replaces
+the 2026-09-17 "the title stays" for those titles only. The red health banner is one line until tapped
+(`.health-banner`), Business details' note is one line until tapped and its save bar is not drawn with nothing to save,
+Help folds each page's guides under its name, and the Go-live checklist opens one section at a time. Notifications →
+Messages starts with its groups folded at every width once there are more than 40 messages (`FOLD_FROM`). The top bar's
+order sound button is a speaker (`Volume2` / `VolumeX`), never a second bell. **A filter row in a table head is `<td>`
+cells with `data-label`, class `sf-filter-row`, behind a `sf-cards-toggle` Filters button** (as `SortFilterHead` does
+and Inventory's stock table now does): as `<th>` cells `tableCards.ts` took them for the headings, so every card read
+"Filter by SKU" for SKU. `whileVisible.test.ts`, `useInbox.test.tsx`, `repeatsTopBar.test.ts`.
+
 ## Help: short guides inside the admin
 
 Owner, 2026-11-10 ("there are lots of different features that I don't know how to use"). Team →

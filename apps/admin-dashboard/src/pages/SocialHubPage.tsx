@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { useSearchParams } from 'react-router-dom';
 import {
   cancelSocialPost, checkSocialChannel, createSocialChannel, deleteSocialChannel,
@@ -905,10 +906,9 @@ function VideoStudio({ canGenerate }: { canGenerate: boolean }) {
     || renditions.some((r) => r.status === 'queued' || r.status === 'processing');
   useEffect(() => {
     if (!waiting) return;
-    const t = setInterval(() => {
+    return everyWhileVisible(() => {
       if (loadedItemId !== null) void load(loadedItemId, true); else void loadAll();
     }, 10000);
-    return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, loadedItemId, loadAll]);
 

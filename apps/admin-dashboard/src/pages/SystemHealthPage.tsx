@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { useNavigate } from 'react-router-dom';
 import { Activity, AlertTriangle, Bug, CheckCircle2, Database, HardDrive, MessageSquare, Printer, RefreshCw, Server, Webhook } from 'lucide-react';
 import {
@@ -135,8 +136,7 @@ export function SystemHealthPage() {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 60_000);
-    return () => clearInterval(t);
+    return everyWhileVisible(load, 60_000);
   }, []);
 
   useEffect(() => {

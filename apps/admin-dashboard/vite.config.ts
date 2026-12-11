@@ -99,7 +99,13 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: { vendor: ['react', 'react-dom', 'react-router-dom'] },
+        // Admin audit, 2026-12-11: the object form named 'react-dom' while the app imports
+        // 'react-dom/client', so React (173 KB) stayed in the first script and was downloaded
+        // again with every release. By path it lands in one file that only changes with React.
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run\/router|@tanstack\/(query-core|react-query))\//.test(id)) return 'vendor';
+          return undefined;
+        },
       },
     },
   },

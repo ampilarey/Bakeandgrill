@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { everyWhileVisible } from '../../utils/whileVisible';
 import { Link } from 'react-router-dom';
 import { Camera, Eye, RefreshCw, Trash2 } from 'lucide-react';
 import {
@@ -106,8 +107,7 @@ export function BillsToCheck({ onCheck, reloadKey, startOpen }: {
   const waiting = !inBrowser && sending === null && bills.some((b) => b.status === 'queued' || b.status === 'reading');
   useEffect(() => {
     if (!waiting) return;
-    const t = window.setInterval(() => { void load(); }, 5000);
-    return () => window.clearInterval(t);
+    return everyWhileVisible(() => { void load(); }, 5000);
   }, [waiting, load]);
 
   const put = (bill: PurchaseBill) => setBills((list) => (

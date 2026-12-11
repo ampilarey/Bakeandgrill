@@ -1,4 +1,5 @@
 import { DhivehiDraft } from '../components/ai/AiButton';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Copy, ExternalLink, Pencil, Save, Trash2 } from 'lucide-react';
@@ -486,8 +487,7 @@ export function SignagePage() {
   useEffect(() => {
     if (tab !== 'devices') return;
     void loadDevices();
-    const t = window.setInterval(() => void loadDevices(), 30_000);
-    return () => window.clearInterval(t);
+    return everyWhileVisible(() => void loadDevices(), 30_000);
   }, [tab, loadDevices]);
 
   const playlists = overview?.playlists ?? [];

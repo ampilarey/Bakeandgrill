@@ -157,7 +157,7 @@ describe('Pack sizes on the inventory list', () => {
     const sort = await screen.findByLabelText('Sort items');
 
     // Item rows only: the head now carries a heading row and a filter row.
-    const itemRows = () => screen.getAllByRole('row').filter((r) => r.querySelector('td'));
+    const itemRows = () => screen.getAllByRole('row').filter((r) => r.closest('tbody'));
     // Default: alphabetical — Gas cylinder before Water.
     let rows = itemRows();
     expect(rows[0]).toHaveTextContent('Gas cylinder');

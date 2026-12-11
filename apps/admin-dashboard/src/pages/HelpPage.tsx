@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ChevronDown, Search } from 'lucide-react';
 import { Btn, Card, EmptyState, PageHeader, PageShell } from '../components/SharedUI';
@@ -101,6 +102,13 @@ export default function HelpPage() {
 
   const toggle = (id: string) => setOpenId((cur) => (cur === id ? null : id));
 
+  // On a phone a page's guides fold under its name until tapped (admin audit, 2026-12-11: every
+  // title at once was a page 8,800 px tall). A search, or the guide a link asked for, opens its own.
+  const isMobile = useIsMobile();
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const folds = isMobile && !query && groups.length > 6;
+  const groupOpen = (to: string, guides: Guide[]) => !folds || (openGroups[to] ?? guides.some((g) => g.id === openId));
+
   return (
     <PageShell>
       <PageHeader section="Team" title="Help" subtitle="Short guides: how to do one thing, step by step." />
@@ -145,15 +153,31 @@ export default function HelpPage() {
           <EmptyState message={query ? `No guide matches "${query}". Try one or two plain words.` : 'No guides for the pages you can open yet.'} />
         </Card>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: folds ? 8 : 20 }}>
           {groups.map(({ item, guides }) => (
             <section key={item.to} data-testid={`help-group-${navItemPathname(item.to)}`}>
-              <h2 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 800, color: 'var(--color-text-secondary)' }}>
-                {getNavItemGroupLabel(item.to)} <span aria-hidden>›</span> {item.label}
-              </h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {guides.map((g) => <GuideCard key={g.id} guide={g} item={item} open={openId === g.id} onToggle={() => toggle(g.id)} />)}
-              </div>
+              {folds ? (
+                <button
+                  type="button"
+                  className="help-group-fold"
+                  aria-expanded={groupOpen(item.to, guides)}
+                  onClick={() => setOpenGroups((cur) => ({ ...cur, [item.to]: !groupOpen(item.to, guides) }))}
+                  data-testid={`help-fold-${navItemPathname(item.to)}`}
+                >
+                  <span style={{ flex: '1 1 auto', minWidth: 0 }}>{getNavItemGroupLabel(item.to)} <span aria-hidden>›</span> {item.label}</span>
+                  <span style={{ flex: '0 0 auto', fontWeight: 600, color: 'var(--color-text-muted)' }}>{guides.length}</span>
+                  <ChevronDown size={16} aria-hidden style={{ flex: '0 0 auto', color: 'var(--color-text-muted)', transform: groupOpen(item.to, guides) ? 'rotate(180deg)' : 'none' }} />
+                </button>
+              ) : (
+                <h2 style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 800, color: 'var(--color-text-secondary)' }}>
+                  {getNavItemGroupLabel(item.to)} <span aria-hidden>›</span> {item.label}
+                </h2>
+              )}
+              {groupOpen(item.to, guides) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: folds ? 8 : 0 }}>
+                  {guides.map((g) => <GuideCard key={g.id} guide={g} item={item} open={openId === g.id} onToggle={() => toggle(g.id)} />)}
+                </div>
+              )}
             </section>
           ))}
         </div>

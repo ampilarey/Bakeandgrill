@@ -1,6 +1,7 @@
 /**
  * Shared UI primitives used by admin page components.
  */
+import { getAllNavItems, navItemPathname, resolveNavItemForPath } from './navConfig';
 import {
   Children, isValidElement, useEffect, useId, useRef, useState,
   type ButtonHTMLAttributes, type HTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes,
@@ -200,6 +201,21 @@ export function PageShell({
   );
 }
 
+/**
+ * Does this title say what the phone's top bar already says? (Admin audit, 2026-12-11: "Manage ·
+ * Menu Items" in the bar and "Menu Management" under it took a line from every page.) True when the
+ * words are the menu page's own name, or when this is the menu page itself and not something inside
+ * it; a supplier's or a shop's own page keeps its title, as the bar only says where it lives.
+ */
+export function repeatsTopBar(title: string, pathname?: string): boolean {
+  const raw = pathname ?? (typeof window === 'undefined' ? '' : window.location.pathname);
+  const path = (raw.replace(/^\/admin(?=\/|$)/, '') || '/').replace(/\/+$/, '') || '/';
+  const item = resolveNavItemForPath(path, getAllNavItems());
+  if (!item) return false;
+  if (item.label.trim().toLowerCase() === title.trim().toLowerCase()) return true;
+  return navItemPathname(item.to).replace(/\/+$/, '') === path;
+}
+
 // ─── PageHeader ───────────────────────────────────────────────────────────────
 export function PageHeader({
   title, subtitle, action, children, section, breadcrumb,
@@ -238,7 +254,7 @@ export function PageHeader({
             )}
           </div>
         )}
-        <h1 className="page-header-title">{title}</h1>
+        <h1 className={`page-header-title${repeatsTopBar(title) ? ' page-header-title--repeat' : ''}`}>{title}</h1>
         {subtitle && <p className="page-header-subtitle">{subtitle}</p>}
         {children}
       </div>

@@ -92,6 +92,8 @@ const TAB_LABELS: Record<string, string> = {
 export function BusinessDetailsPage() {
   usePageTitle('Business Details');
   const { success, error } = useToast();
+  // On a phone the note is one line until tapped (admin audit, 2026-12-11: the first box sat below the first screen).
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const [fields, setFields] = useState<BusinessDetailsField[]>([]);
   const [sections, setSections] = useState<BusinessDetailsSection[]>([]);
   const [hours, setHours] = useState<BusinessDetailsHours | null>(null);
@@ -251,7 +253,11 @@ export function BusinessDetailsPage() {
           subtitle="Shared operational business record"
         />
 
-        <p data-testid="business-details-notice" className="business-details-notice">
+        <p
+          data-testid="business-details-notice"
+          className={`business-details-notice${noticeOpen ? '' : ' business-details-notice--short'}`}
+          onClick={() => setNoticeOpen((v) => !v)}
+        >
           {notice || 'These values appear on invoices, printed receipts, signage and SMS — not Website or Order App marketing content.'}
         </p>
 
@@ -301,7 +307,7 @@ export function BusinessDetailsPage() {
                 </div>
               ) : null}
 
-              <div className="business-details-status-row">
+              <div className={`business-details-status-row${saveStatus === 'idle' && !isDirty ? ' business-details-status-row--quiet' : ''}`}>
                 <span
                   data-testid="business-details-save-status"
                   role="status"

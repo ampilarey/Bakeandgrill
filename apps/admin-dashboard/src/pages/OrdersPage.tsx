@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { MessageSquare, Download, Ban, Banknote, Bike, Car, ChefHat, Copy, Link2, Pause, Play, Receipt, RefreshCw, StickyNote, Undo2, X, Check } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSse } from '../hooks/useSse';
@@ -1151,8 +1152,7 @@ export function OrdersPage() {
   useEffect(() => { loadRef.current = load; }, [load]);
   useEffect(() => {
     if (sseConnected) return;
-    const t = setInterval(() => void loadRef.current(), 30_000);
-    return () => clearInterval(t);
+    return everyWhileVisible(() => void loadRef.current(), 30_000);
   }, [sseConnected]);
 
   return (

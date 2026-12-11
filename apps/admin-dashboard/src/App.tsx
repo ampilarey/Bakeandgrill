@@ -11,13 +11,12 @@ import { clearCurrentUserPermissionCache, primeCurrentUserPermissionCache } from
 import { useAdminAppUpdate } from './hooks/useAdminAppUpdate';
 import { AppUpdateContext } from './hooks/appUpdateContext';
 import { lazyWithRetry } from './utils/lazyWithRetry';
-import { PURCHASING_PAGE_PERMISSIONS } from './pages/PurchasingPage';
 import { KITCHEN_HUB_PERMISSIONS } from './pages/KitchenHub';
 import { CUSTOMERS_HUB_PERMISSIONS } from './pages/CustomersHub';
 import { PROMOTIONS_HUB_PERMISSIONS } from './pages/PromotionsHub';
 import { FINANCE_HUB_PERMISSIONS } from './pages/FinanceHub';
 import { WHOLESALE_HUB_PERMISSIONS } from './pages/WholesaleHub';
-import { LABELS_HUB_PATHS, LABELS_HUB_PERMISSIONS } from './pages/LabelsHub';
+import { LABELS_HUB_PATHS, LABELS_HUB_PERMISSIONS, PURCHASING_PAGE_PERMISSIONS } from './pages/hubAccess';
 import { NOTIFICATIONS_HUB_PERMISSIONS } from './pages/NotificationsHub';
 import { Lock } from 'lucide-react';
 

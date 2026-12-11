@@ -58,7 +58,7 @@ describe('PhotosTab sections', () => {
     expect(screen.getByTestId('photos-where-table')).toHaveTextContent('POS tile');
     const main = screen.getByTestId('photos-main-section');
     expect(within(main).getByText('Main photo')).toBeInTheDocument();
-    expect(main).toHaveTextContent(/Shows on:.*POS tile.*TV signage/);
+    expect(main).toHaveTextContent(/Shows on:.*till.*TV/);
     expect(within(main).getByTestId('main-photo-field')).toHaveTextContent('/storage/menu/cup.jpg');
 
     const cutout = screen.getByTestId('photos-cutout-section');
@@ -66,7 +66,7 @@ describe('PhotosTab sections', () => {
     expect(await within(cutout).findByTestId('cutout-slot')).toBeInTheDocument();
 
     const gallery = screen.getByTestId('photos-gallery-section');
-    expect(gallery).toHaveTextContent(/Shows on:.*after tapping the item/);
+    expect(gallery).toHaveTextContent(/Shows on:.*after opening the item/);
     expect(await within(gallery).findByText('Upload & crop photo')).toBeInTheDocument();
 
     const order = [main, cutout, gallery].map((el) => el.compareDocumentPosition(gallery));

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
+import { PURCHASING_TABS } from './hubAccess';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader, PageShell, TabScrollRow } from '../components/SharedUI';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -35,21 +36,9 @@ const PriceChangesPage = lazy(() => import('./PriceChangesPage'));
 // Owner, 2026-09-20: a supplier's name opens everything bought from them.
 const SupplierProfilePage = lazy(() => import('./SupplierProfilePage'));
 
-export const PURCHASING_TABS = [
-  { id: 'requests', label: 'Requests', permissions: ['purchase_requests.view_all'], desc: 'What staff have asked for, and where each request is' },
-  { id: 'orders', label: 'Purchase orders', permissions: ['suppliers.purchases'], desc: 'Orders placed with suppliers and shops, and what has arrived' },
-  { id: 'lines', label: 'Purchase lines', permissions: ['suppliers.purchases'], desc: 'Every line bought — narrow it by shop, brand or item' },
-  { id: 'lists', label: 'Shopping lists', permissions: ['purchase_requests.create'], desc: 'Staples that get requested on a schedule' },
-  { id: 'suppliers', label: 'Suppliers', permissions: ['suppliers.view'], desc: 'Who you buy from, how they perform, and what they charge' },
-  { id: 'price-changes', label: 'Price changes', permissions: ['suppliers.purchases', 'reports.financial'], desc: 'What each item costs now against before' },
-  { id: 'reports', label: 'Reports', permissions: ['reports.financial'], desc: 'Spend, price trends and what the quotes saved' },
-  { id: 'settings', label: 'Settings', permissions: ['settings.update', 'purchase_requests.view_all'], desc: 'Every switch that governs buying, in the order the work happens' },
-] as const;
+export { PURCHASING_TABS, PURCHASING_PAGE_PERMISSIONS } from './hubAccess';
 
 export type PurchasingTabId = (typeof PURCHASING_TABS)[number]['id'];
-
-/** All the permissions that open the page at all — any one of them shows at least one tab. */
-export const PURCHASING_PAGE_PERMISSIONS = Array.from(new Set(PURCHASING_TABS.flatMap((t) => t.permissions)));
 
 function isTab(v: string | null): v is PurchasingTabId {
   return !!v && PURCHASING_TABS.some((t) => t.id === v);

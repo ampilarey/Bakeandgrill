@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { everyWhileVisible } from '../utils/whileVisible';
 import { Link } from 'react-router-dom';
 import { fetchKdsOrders } from '../api';
 import type { KdsTicket } from '../api';
@@ -154,8 +155,7 @@ export function KDSPage() {
 
   useEffect(() => {
     if (sseConnected) return;
-    const t = setInterval(() => void load(), 15_000);
-    return () => clearInterval(t);
+    return everyWhileVisible(() => void load(), 15_000);
   }, [sseConnected, load]);
 
   const filteredTickets = useMemo(() => {

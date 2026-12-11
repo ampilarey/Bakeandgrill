@@ -18,9 +18,13 @@ import {
  * exceptions, numbers) and opens to change it. The three alerts that exist
  * only on Telegram are rows too, under "Telegram only".
  *
- * On a phone the list is short: compact rows, groups folded until tapped,
+ * On a phone the list is short: compact rows, groups folded until tapped
+ * (on a computer too once there are more than FOLD_FROM messages),
  * one select instead of a row of chips, the overview tucked away.
  */
+
+/** From this many messages the groups start folded on a computer too. */
+const FOLD_FROM = 40;
 
 type StatusFilter = 'all' | 'on' | 'off';
 type Group = Category | 'telegram';
@@ -145,7 +149,9 @@ export function MessagesTab() {
   const shown = grouped.reduce((n, g) => n + g.rows.length, 0);
   const offCount = types.filter((t) => !rowIsOn(t)).length;
   const telegramRowsExist = types.some((t) => t.telegram_applies);
-  const isFolded = (g: Group) => folded[g] ?? (isMobile && !filtering && !expandedKey);
+  // Folded until tapped at every width once the list is long (admin audit, 2026-12-11: a hundred
+  // rows made a page 11,000 px tall on a computer); a short list, a search or an opened row shows all.
+  const isFolded = (g: Group) => folded[g] ?? ((isMobile || types.length > FOLD_FROM) && !filtering && !expandedKey);
 
   const killSwitch = !!data?.global_kill_switch;
   const quietNow = !!data?.quiet_now;

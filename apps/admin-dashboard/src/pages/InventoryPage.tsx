@@ -144,6 +144,8 @@ export default function InventoryPage() {
 
   // ── Stock tab ──────────────────────────────────────────────────────────────
   const [items, setItems] = useState<InventoryItem[]>([]);
+  // The column filters' Filters button, used while the table is drawn as cards.
+  const [cardFilters, setCardFilters] = useState(false);
   /*
    * How the list is ordered — one control, both layouts. Remembered per
    * browser: somebody who always wants "runs out soonest" should not have
@@ -989,6 +991,7 @@ export default function InventoryPage() {
     }
   };
   const clearFilters = () => { setFilters(EMPTY_INVENTORY_FILTERS); setSearch(''); };
+  const FILTER_LABELS: Record<InventoryColumn, string> = { name: 'Name', sku: 'SKU', category: 'Category', on_hand: 'On hand', per_day: 'Per day', reorder_level: 'Reorder level', status: 'Status' };
   const anyNarrowing = filterCount > 0 || search.trim() !== '';
 
   // Under three days reads as "order now", under a week as "watch it".
@@ -1639,17 +1642,31 @@ export default function InventoryPage() {
                   })}
                   <th style={TH}>Actions</th>
                 </tr>
-                <tr data-testid="inventory-filter-row">
+                {/*
+                  * When the table is drawn as cards (a tablet, 768 to about 1100px) the boxes wait
+                  * behind this Filters button, each under its column's name. Admin audit, 2026-12-11:
+                  * they stood as a loose row of unnamed boxes, and being <th> they were taken for
+                  * the headings, so every card read "Filter by SKU" where it should say SKU.
+                  */}
+                <tr className="sf-cards-toggle">
+                  <td colSpan={8} style={{ ...TH, padding: 0 }}>
+                    <Btn small variant={cardFilters || anyNarrowing ? 'primary' : 'secondary'} onClick={() => setCardFilters((o) => !o)} aria-expanded={cardFilters} data-testid="inventory-cards-filters-toggle">
+                      <Filter size={14} aria-hidden />Filters{filterCount > 0 ? ` (${filterCount})` : ''}
+                    </Btn>
+                    {anyNarrowing && <Btn small variant="ghost" onClick={clearFilters}>Clear</Btn>}
+                  </td>
+                </tr>
+                <tr data-testid="inventory-filter-row" className="sf-filter-row" data-open={cardFilters ? '' : undefined}>
                   {(['name', 'sku', 'category', 'on_hand', 'per_day', 'reorder_level', 'status'] as InventoryColumn[]).map((col) => (
-                    <th key={col} style={{ ...TH, padding: '4px 8px 8px', fontWeight: 400 }}>{filterBox(col)}</th>
+                    <td key={col} data-label={FILTER_LABELS[col]} style={{ ...TH, padding: '4px 8px 8px', fontWeight: 400 }}>{filterBox(col)}</td>
                   ))}
-                  <th style={{ ...TH, padding: '4px 8px 8px' }}>
+                  <td style={{ ...TH, padding: '4px 8px 8px' }}>
                     {anyNarrowing && (
                       <Btn small variant="ghost" onClick={clearFilters} data-testid="inventory-clear-filters">
                         Clear{filterCount > 0 ? ` (${filterCount})` : ''}
                       </Btn>
                     )}
-                  </th>
+                  </td>
                 </tr>
               </thead>
               {sortedItems.length === 0 ? (

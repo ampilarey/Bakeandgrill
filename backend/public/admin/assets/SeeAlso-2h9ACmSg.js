@@ -1,0 +1,1 @@
+import{j as e,L as i}from"./vendor-BamcIgGY.js";function a({children:o,to:r,label:t,testId:s}){return e.jsxs("p",{"data-testid":s??"see-also",style:{margin:"0 0 14px",fontSize:13,color:"var(--color-text-secondary)",lineHeight:1.5},children:[o," ",e.jsx(i,{to:r,style:{color:"var(--color-primary)",fontWeight:600},children:t})]})}export{a as S};

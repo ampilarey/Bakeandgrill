@@ -813,11 +813,12 @@ export const GUIDES: Guide[] = [
     open: { to: '/notifications/messages', label: 'Open Messages' },
     steps: [
       'Open Notifications → Messages.',
-      'Find the alert. The search box takes a word such as refund, shift or stock.',
+      'Find the alert. The search box takes a word such as refund, shift or stock, or tap a group\'s name to open it.',
       'Each row has a switch for SMS, Email and Telegram. Switch off the ones you do not want.',
     ],
     notes: [
       'The row is the only switch for that alert. There is no second one elsewhere.',
+      'The groups start folded so the page stays short. A search opens every group that has a match.',
       'To hear when a till opens or closes its shift, use "Owner: a shift is opened" and "Owner: a shift is closed". The closing one carries the cash counted against expected, the orders and the sales.',
     ],
     words: 'sms email telegram alert notification switch off stop shift opened closed',
@@ -1001,6 +1002,7 @@ export const GUIDES: Guide[] = [
     ],
     notes: [
       'Low items also show on the Dashboard under Worth a look.',
+      'On a tablet the list is drawn as cards. Tap Filters above the cards for the boxes of each column.',
     ],
     words: 'low stock reorder minimum running out',
   },
@@ -1441,7 +1443,7 @@ export const GUIDES: Guide[] = [
     title: 'Make a poster for the shop or a TV',
     steps: [
       'Open Posters. It opens on Make a poster.',
-      'Pick a design. Switch between Print and TV screens at the top of the designs.',
+      'Pick a design. The designs open on the first category; tap another category, or All, or search. Switch between Print and TV screens at the top of the designs.',
       'Change the words and pick the dish or photo for each picture.',
       'Choose the size, then download the file. The checks tell you if a photo is too small to print well.',
     ],

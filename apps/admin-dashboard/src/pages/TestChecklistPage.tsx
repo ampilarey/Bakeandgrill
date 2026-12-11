@@ -3,6 +3,7 @@
  * Comprehensive step-by-step verification for every Bake & Grill feature.
  * State is persisted in localStorage so progress survives page reloads.
  */
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useState, useEffect } from 'react';
 import {
   Armchair, BarChart3, Bell, Bike, Building2, CalendarDays, ChefHat, Clock, CreditCard, Factory, FolderOpen, Gift,
@@ -641,6 +642,15 @@ export default function TestChecklistPage() {
     setChecked(prev => ({ ...prev, [key]: !prev[key] }));
   }
 
+  // On a phone one section is open at a time (admin audit, 2026-12-11: all of them open was a page
+  // 20,000 px tall); on a computer they are all open, and a tap on a heading folds it there too.
+  const isMobile = useIsMobile();
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const sectionOpen = (title: string) => openSections[title] ?? !isMobile;
+  const toggleSection = (title: string) => setOpenSections((cur) => (
+    isMobile ? { [title]: !(cur[title] ?? false) } : { ...cur, [title]: !(cur[title] ?? true) }
+  ));
+
   function resetAll() {
     if (window.confirm('Reset all checkboxes? This cannot be undone.')) setChecked({});
   }
@@ -745,16 +755,16 @@ export default function TestChecklistPage() {
               borderRadius: 14, overflow: 'hidden',
             }}>
               {/* Section header */}
-              <div style={{
-                padding: '12px 16px',
+              <button type="button" aria-expanded={sectionOpen(section.title)} onClick={() => toggleSection(section.title)} style={{
+                padding: '12px 16px', width: '100%', border: 'none', font: 'inherit', textAlign: 'start', cursor: 'pointer',
                 background: allDone ? 'var(--color-success-bg)' : 'var(--color-bg)',
-                borderBottom: '1px solid var(--color-border)',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                borderBottom: sectionOpen(section.title) ? '1px solid var(--color-border)' : 'none',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                   <section.icon size={18} aria-hidden style={{ color: allDone ? 'var(--color-success-strong)' : 'var(--color-primary)', flexShrink: 0 }} />
                   <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--color-text)' }}>{section.title}</span>
-                </div>
+                </span>
                 <span style={{
                   fontSize: 11, fontWeight: 700, padding: '2px 10px', borderRadius: 999,
                   background: allDone ? 'var(--color-success-bg)' : 'var(--color-border-light)',
@@ -762,10 +772,10 @@ export default function TestChecklistPage() {
                 }}>
                   {secDone}/{secTotal}
                 </span>
-              </div>
+              </button>
 
               {/* Items */}
-              {visibleItems.map((item, i) => {
+              {sectionOpen(section.title) && visibleItems.map((item, i) => {
                 const key    = `${section.title}::${item}`;
                 const isDone = !!checked[key];
                 return (
