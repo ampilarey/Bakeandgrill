@@ -5,7 +5,7 @@ import { useInbox } from '../hooks/useInbox';
 import type { StaffUser } from '../api';
 import { fetchLowStockItems } from '../api';
 import {
-  Bell, ChevronLeft, ChevronRight, CircleHelp, Inbox, Info, Moon, Package, Search, ShoppingBag, Sun, TriangleAlert, UserCircle, Volume2, VolumeX, X,
+  Bell, ChevronLeft, ChevronRight, CircleHelp, Inbox, Info, Moon, Package, RefreshCw, Search, ShoppingBag, Sun, TriangleAlert, UserCircle, Volume2, VolumeX, X,
   type LucideIcon,
 } from 'lucide-react';
 import { isAudioEnabled, setAudioEnabled } from '../utils/audio';
@@ -28,6 +28,7 @@ import { AppUpdateBanner } from './AppUpdateBanner';
 import { useAppUpdate } from '../hooks/appUpdateContext';
 import { MobileSectionSheet } from './MobileSectionSheet';
 import { SystemHealthBanner } from './SystemHealthBanner';
+import { ConfirmDialog, useConfirmDialog } from './SharedUI';
 
 const SIDEBAR_COLLAPSED_KEY = 'bg_sidebar_collapsed';
 
@@ -274,6 +275,7 @@ export function AppShell({ user, onLogout, onLogoutEverywhere, children, onSearc
   const location = useLocation();
   const navigate = useNavigate();
   const appUpdate = useAppUpdate();
+  const { state: refreshDlg, ask: askRefresh, close: closeRefresh } = useConfirmDialog();
 
   const allNavItems = useMemo(() => getAllNavItems(), []);
   const permittedSections = useMemo(() => getPermittedSections(user), [user]);
@@ -342,6 +344,34 @@ export function AppShell({ user, onLogout, onLogoutEverywhere, children, onSearc
     setAudioOn(next);
   };
 
+  /**
+   * Refresh for every page (owner, 2026-12-12: "Can u check other pages too", after
+   * Purchase lines had no way to ask again). Most lists are read once when the page
+   * opens, and a home-screen app has no reload button. This runs every load of the
+   * page on screen again, as Reload data on My Account does. A page with changes not
+   * saved yet says so through its own `beforeunload` guard, and is asked about first.
+   */
+  const [spin, setSpin] = useState(false);
+  const runRefresh = () => {
+    appUpdate.refreshData();
+    setSpin(true);
+    window.setTimeout(() => setSpin(false), 700);
+  };
+  const refreshPage = () => {
+    const unsaved = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unsaved);
+    if (unsaved.defaultPrevented) {
+      askRefresh({
+        title: 'Refresh this page?',
+        message: 'This page has changes that are not saved. Refreshing loses them.',
+        confirmLabel: 'Refresh',
+        onConfirm: runRefresh,
+      });
+      return;
+    }
+    runRefresh();
+  };
+
   const currentPage = resolveNavItemForPath(location.pathname, allNavItems)?.label ?? 'Admin';
   const sectionLabel = activeSection?.label ?? 'Admin';
   // Folded, the rail still names every page under its icon, so it is a little
@@ -386,6 +416,16 @@ export function AppShell({ user, onLogout, onLogoutEverywhere, children, onSearc
         className={`admin-shell-icon-btn admin-shell-icon-btn--secondary${audioOn ? ' admin-shell-icon-btn--active' : ''}`}
       >
         {audioOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+      </button>
+      <button
+        type="button"
+        onClick={refreshPage}
+        title="Refresh this page"
+        aria-label="Refresh this page"
+        className="admin-shell-icon-btn admin-shell-icon-btn--secondary"
+        data-testid="refresh-page"
+      >
+        <RefreshCw size={16} className={spin ? 'admin-shell-spin' : undefined} />
       </button>
       <HelpButton />
       <InboxButton />
@@ -432,6 +472,7 @@ export function AppShell({ user, onLogout, onLogoutEverywhere, children, onSearc
           {children}
         </main>
 
+        <ConfirmDialog state={refreshDlg} close={closeRefresh} />
         <MobileTabBar
           user={user}
           sheetSectionId={sheetSection?.id ?? null}
@@ -450,6 +491,7 @@ export function AppShell({ user, onLogout, onLogoutEverywhere, children, onSearc
             onToggleDarkMode={() => setDarkMode((d) => !d)}
             audioOn={audioOn}
             onToggleAudio={toggleAudio}
+            onRefresh={refreshPage}
           />
         )}
       </div>
@@ -557,6 +599,7 @@ export function AppShell({ user, onLogout, onLogoutEverywhere, children, onSearc
           <main className="admin-shell-main">
             {children}
           </main>
+          <ConfirmDialog state={refreshDlg} close={closeRefresh} />
         </div>
       </div>
     </div>

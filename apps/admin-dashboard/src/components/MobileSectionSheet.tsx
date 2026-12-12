@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, BellOff, Download, LogOut, Moon, Sun, UserCircle, X } from 'lucide-react';
+import { Bell, BellOff, Download, LogOut, Moon, RefreshCw, Sun, UserCircle, X } from 'lucide-react';
 import type { StaffUser } from '../api';
 import { useAppUpdate } from '../hooks/appUpdateContext';
 import {
@@ -25,6 +25,8 @@ interface MobileSectionSheetProps {
   onToggleDarkMode?: () => void;
   audioOn?: boolean;
   onToggleAudio?: () => void;
+  /** Runs the page's loads again; the phone's top bar has no room for the button. */
+  onRefresh?: () => void;
 }
 
 /*
@@ -39,7 +41,7 @@ export function MobileSectionSheet(props: MobileSectionSheetProps) {
 
 function SectionSheetPanel({
   section, user, onClose, onLogout, lowStockCount = 0,
-  darkMode = false, onToggleDarkMode, audioOn = false, onToggleAudio,
+  darkMode = false, onToggleDarkMode, audioOn = false, onToggleAudio, onRefresh,
 }: MobileSectionSheetProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -133,6 +135,17 @@ function SectionSheetPanel({
                 </button>
               )}
             </div>
+          )}
+          {onRefresh && (
+            <button
+              type="button"
+              className="admin-shell-sheet-account"
+              data-testid="admin-sheet-refresh"
+              onClick={() => { onClose(); onRefresh(); }}
+            >
+              <RefreshCw size={18} />
+              Refresh this page
+            </button>
           )}
           <button
             type="button"

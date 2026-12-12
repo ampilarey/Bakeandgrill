@@ -1841,6 +1841,22 @@ export const GUIDES: Guide[] = [
     words: 'audit log cashier activity void discount history',
   },
   {
+    id: 'refresh-any-page',
+    page: '/account',
+    title: 'See the newest figures on a page without closing the app',
+    steps: [
+      'On a computer or a tablet, tap the round arrows in the top bar: Refresh this page.',
+      'On a phone, tap the section\'s icon in the bottom bar, then Refresh this page.',
+      'The page on screen asks the server again for everything it shows.',
+    ],
+    notes: [
+      'Orders, the dashboard and Needs attention refresh by themselves. Most other lists are read once when the page opens.',
+      'Filters picked on the page may go back to how the page opens.',
+      'A page with changes not saved yet asks before it refreshes.',
+    ],
+    words: 'refresh reload update latest new data list not showing stale',
+  },
+  {
     id: 'account-lock',
     page: '/account',
     title: 'Change when the till locks itself for you',

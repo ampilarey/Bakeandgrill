@@ -6,6 +6,7 @@ import { SectionRail } from '../components/SectionRail';
 import { ADMIN_TABBAR_CSS_VAR, MobileTabBar } from '../components/MobileTabBar';
 import { getNavGroups, getSectionById } from '../components/navConfig';
 import type { StaffUser } from '../api';
+import { AppUpdateContext, IDLE_APP_UPDATE } from '../hooks/appUpdateContext';
 
 vi.mock('../api', () => ({
   fetchLowStockItems: vi.fn().mockResolvedValue({ data: [] }),
@@ -203,6 +204,59 @@ describe('admin mobile tab-bar clearance CSS', () => {
     // `main { padding }` rule sits over it (mobile first, 2026-10-20).
     expect(css).toMatch(/\.admin-shell-main--mobile\s*\{[\s\S]*?padding-bottom:\s*calc\(var\(--admin-tabbar-h/);
     expect(css).not.toMatch(/(^|\n)\s*main\s*\{[^}]*padding/);
+  });
+});
+
+describe('Refresh in the top bar', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  function shell(refreshData: () => void) {
+    return render(
+      <AppUpdateContext.Provider value={{ ...IDLE_APP_UPDATE, refreshData }}>
+        <MemoryRouter initialEntries={['/orders']}>
+          <Routes>
+            <Route path="*" element={<AppShell user={owner} onLogout={() => {}}><div>Page</div></AppShell>} />
+          </Routes>
+        </MemoryRouter>
+      </AppUpdateContext.Provider>,
+    );
+  }
+
+  it('runs the page\'s loads again', () => {
+    mockDesktopWidth();
+    const refreshData = vi.fn();
+    shell(refreshData);
+    fireEvent.click(screen.getByTestId('refresh-page'));
+    expect(refreshData).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks first when the page says it has changes not saved', () => {
+    mockDesktopWidth();
+    const refreshData = vi.fn();
+    shell(refreshData);
+    const guard = (e: Event) => e.preventDefault();
+    window.addEventListener('beforeunload', guard);
+    try {
+      fireEvent.click(screen.getByTestId('refresh-page'));
+      expect(refreshData).not.toHaveBeenCalled();
+      expect(screen.getByText(/changes that are not saved/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect(refreshData).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('beforeunload', guard);
+    }
+  });
+
+  it('is in the section sheet on a phone', () => {
+    mockMobileWidth();
+    const refreshData = vi.fn();
+    shell(refreshData);
+    fireEvent.click(screen.getAllByRole('button', { name: /Monitor/i })[0]);
+    fireEvent.click(screen.getByTestId('admin-sheet-refresh'));
+    expect(refreshData).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -7555,3 +7555,7 @@ table.is-table.is-table { display: none; }
 @media (min-width: 768px) {
   .hub-page .page-header:has(.page-header-title--repeat):not(:has(.page-header-actions)) { margin-bottom: 1.5rem; padding: revert-layer; }
 }
+
+/* The top bar's Refresh turns once when tapped, so a page that reloads at once still shows it was asked. */
+.admin-shell-spin { animation: spin 0.7s linear; }
+@media (prefers-reduced-motion: reduce) { .admin-shell-spin { animation: none; } }

@@ -49,10 +49,10 @@ describe('Mobile section sheet preferences', () => {
     expect(sheet.getByRole('button', { name: 'Light mode' })).toBeInTheDocument();
   });
 
-  it('marks the header theme and sound buttons as secondary so a narrow header can hide them', () => {
+  it('marks the header theme, sound and refresh buttons as secondary so a narrow header can hide them', () => {
     renderMobile();
     const header = document.querySelector('header')!;
-    expect(header.querySelectorAll('.admin-shell-icon-btn--secondary')).toHaveLength(2);
+    expect(header.querySelectorAll('.admin-shell-icon-btn--secondary')).toHaveLength(3);
     // The bell never leaves the header.
     expect(header.querySelector('button[aria-label="Notifications"]')).not.toHaveClass('admin-shell-icon-btn--secondary');
   });
