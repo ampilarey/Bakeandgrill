@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import PurchaseLinesPage, { boughtAs } from '../pages/PurchaseLinesPage';
 
@@ -95,6 +95,16 @@ describe('Purchase lines', () => {
     await screen.findByTestId('purchase-line-1');
     expect(getPurchaseLines).toHaveBeenCalledTimes(2);
     expect(getPurchaseLines.mock.calls[1][0]).toMatchObject({ from: '2000-01-01' });
+  });
+
+  it('asks again on Refresh and keeps the list on screen meanwhile', async () => {
+    render(<MemoryRouter><PurchaseLinesPage /></MemoryRouter>);
+    await screen.findByTestId('purchase-lines-summary');
+    const before = getPurchaseLines.mock.calls.length;
+    fireEvent.click(screen.getByTestId('purchase-lines-refresh'));
+    await waitFor(() => expect(getPurchaseLines).toHaveBeenCalledTimes(before + 1));
+    expect(getPurchaseLines.mock.calls[before][0]).toEqual(getPurchaseLines.mock.calls[before - 1][0]);
+    await waitFor(() => expect(screen.getByTestId('purchase-lines-refresh')).toHaveTextContent('Refresh'));
   });
 
   it('takes any two dates, and a typed date is its own window rather than a preset', async () => {

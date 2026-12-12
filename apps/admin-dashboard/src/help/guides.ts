@@ -1088,6 +1088,23 @@ export const GUIDES: Guide[] = [
     words: 'purchase order supplier buy receive po request',
   },
   {
+    id: 'purchase-lines',
+    page: '/purchasing',
+    title: 'See everything bought from one shop, brand or item',
+    open: { to: '/purchasing/lines', label: 'Open Purchase lines' },
+    steps: [
+      'Open Purchasing and tap Purchase lines.',
+      'Pick how far to look back: 30 days, 90 days, A year, All time, or two dates.',
+      'Tap Filters and type under Shop, Brand, Item or Category. The totals follow what is shown.',
+      'Tap Refresh to bring in what was bought since the page was opened.',
+    ],
+    notes: [
+      'The list does not refresh by itself. A bill approved on the staff bot or on another device shows after Refresh.',
+      'Export CSV saves the list you are looking at.',
+    ],
+    words: 'purchase lines bought shop brand item category total refresh reload update export',
+  },
+  {
     id: 'suppliers-paid',
     page: '/purchasing',
     title: 'Stop a shop showing as owed when you already paid',

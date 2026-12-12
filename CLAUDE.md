@@ -2206,7 +2206,7 @@ Messages starts with its groups folded at every width once there are more than 4
 order sound button is a speaker (`Volume2` / `VolumeX`), never a second bell. **A filter row in a table head is `<td>`
 cells with `data-label`, class `sf-filter-row`, behind a `sf-cards-toggle` Filters button** (as `SortFilterHead` does
 and Inventory's stock table now does): as `<th>` cells `tableCards.ts` took them for the headings, so every card read
-"Filter by SKU" for SKU. `whileVisible.test.ts`, `useInbox.test.tsx`, `repeatsTopBar.test.ts`.
+"Filter by SKU" for SKU. **A list that does not poll has Refresh** (owner, 2026-12-12, of Purchasing → Purchase lines: "Will it refresh automatically or can u add manual refresh button"): `purchase-lines-refresh` asks again for the same window and keeps the list on screen meanwhile (the skeleton is for a new window only). `whileVisible.test.ts`, `useInbox.test.tsx`, `repeatsTopBar.test.ts`.
 
 ## Help: short guides inside the admin
 

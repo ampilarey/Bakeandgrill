@@ -69,12 +69,19 @@ export default function PurchaseLinesPage({ embedded = false }: { embedded?: boo
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Refresh asks again and keeps the list on screen meanwhile; the list does not refresh by itself.
+  const [asked, setAsked] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [askedFor, setAskedFor] = useState('');
 
   useEffect(() => {
     // A half-cleared date box is not a window yet.
     if (!range.from || !range.to) return;
     let cancelled = false;
-    setLoading(true);
+    const window = `${range.from}|${range.to}`;
+    const again = window === askedFor;
+    setAskedFor(window);
+    if (again) setRefreshing(true); else setLoading(true);
     setError('');
     getPurchaseLines({ from: range.from, to: range.to })
       .then((res) => {
@@ -83,9 +90,9 @@ export default function PurchaseLinesPage({ embedded = false }: { embedded?: boo
         setTruncated(res.truncated);
       })
       .catch((e: Error) => { if (!cancelled) setError(e.message); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      .finally(() => { if (!cancelled) { setLoading(false); setRefreshing(false); } });
     return () => { cancelled = true; };
-  }, [range.from, range.to]);
+  }, [range.from, range.to, asked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctl = useSortFilter(lines, [
     { key: 'date', label: 'Date', get: (l) => l.purchase_date },
@@ -161,7 +168,10 @@ export default function PurchaseLinesPage({ embedded = false }: { embedded?: boo
             style={inputFont({ height: 36, padding: '0 8px', border: '1.5px solid var(--color-border)', borderRadius: 10, fontSize: 13, fontFamily: 'inherit', background: 'var(--color-surface)', color: 'var(--color-text)', minWidth: 0, width: 140 })}
           />
         </div>
-        <div style={{ marginLeft: 'auto' }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Btn small variant="secondary" onClick={() => setAsked((n) => n + 1)} disabled={loading || refreshing} data-testid="purchase-lines-refresh">
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </Btn>
           <Btn small variant="secondary" onClick={exportCsv} disabled={shown.length === 0}>Export CSV</Btn>
         </div>
       </div>
