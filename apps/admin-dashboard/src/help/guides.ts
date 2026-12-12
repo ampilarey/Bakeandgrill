@@ -399,6 +399,23 @@ export const GUIDES: Guide[] = [
 
   // ── Menu ──────────────────────────────────────────────────────────────────
   {
+    id: 'menu-assistant',
+    page: '/menu',
+    title: 'Let the assistant help with the menu',
+    steps: [
+      'Open Menu and tap Suggestions at the top. The number beside it is how many wait for you.',
+      'Tap Look now on a card to have it go through the menu: new sections, a dish in the wrong section, a clearer order, Dhivehi names, duplicates and photos.',
+      'Tick what you want and tap Approve, or Turn down.',
+      'In a dish or a category, tap Draft Dhivehi under a Dhivehi box to fill it from the English.',
+    ],
+    notes: [
+      'Nothing the assistant writes goes on the menu until you approve or save it.',
+      'With no Suggestions button, a line under the page title says why: no API key yet, or a switch is off, with a link to turn it on.',
+      'Have a Dhivehi speaker read a draft before it goes on the menu.',
+    ],
+    words: 'assistant ai claude gemini api suggestions dhivehi draft category section look now',
+  },
+  {
     id: 'menu-wholesale-price',
     page: '/menu',
     title: 'Set a wholesale price on a dish',

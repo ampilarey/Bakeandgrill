@@ -2159,6 +2159,15 @@ links to the tab (`part="names"`). Every "no key yet" message, on screen, from t
 System → Integrations → API keys. A new outside service's key goes on that tab; never a key box on a domain page.
 `BillReaderCard.test.tsx`, `ApiKeysPage.test.tsx`.
 
+**The Menu page says the assistant is there** (owner, 2026-12-12: "why its not there in menu item page"; the suggestions
+live under System → Integrations and, with no key or a switch off, every assistant button is not drawn, so Menu showed
+nothing). `components/ai/MenuAssistantBar.tsx`, for someone with `menu.manage`: `MenuSuggestionsButton` in the page
+header (Suggestions with the `ai_menu` count from `useInbox`, opens `/integrations/suggestions`; shown while there is a
+key and the master switch is on) and `MenuAssistantNote`, one line under the header only when something is off (no key →
+Add a key, `/integrations/keys`; master, Draft Dhivehi or menu suggestions off → `/integrations/assistant`; without
+`settings.update`, "Ask the owner"), read from `useAiStatus()`. A domain page whose assistant tools live elsewhere links
+to them the same way; never a second switch or key box there. `MenuAssistantBar.test.tsx`.
+
 ## TV signage: what reaches a running screen
 
 TV audit, 2026-11-26 (owner: "Can u audit tv signage"). A board (`apps/online-order-web/src/pages/SignagePage.tsx`,

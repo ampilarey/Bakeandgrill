@@ -38,3 +38,14 @@ export function useAi(feature: AiFeature): boolean {
   }, []);
   return status?.features?.[feature] === true;
 }
+
+/** The whole answer, for a screen that says why the assistant is off. Null until it comes, and when it fails. */
+export function useAiStatus(): AiStatus | null {
+  const [status, setStatus] = useState<AiStatus | null>(cached);
+  useEffect(() => {
+    listeners.add(setStatus);
+    void ask().then((s) => setStatus(s));
+    return () => { listeners.delete(setStatus); };
+  }, []);
+  return status;
+}

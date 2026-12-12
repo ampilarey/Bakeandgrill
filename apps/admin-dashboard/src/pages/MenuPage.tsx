@@ -1,4 +1,5 @@
 import { DhivehiDraft } from '../components/ai/AiButton';
+import { MenuAssistantNote, MenuSuggestionsButton } from '../components/ai/MenuAssistantBar';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MenuCategory } from '../api';
@@ -289,6 +290,7 @@ export function MenuPage() {
             >
               <Printer size={16} aria-hidden />Print menu
             </Btn>
+            {m.canManage && <MenuSuggestionsButton />}
             {m.canManage && (m.view === 'categories'
               ? <Btn onClick={() => m.setCreatingCat(true)}>+ New Category</Btn>
               : <Btn onClick={() => m.setCreatingItem(true)}>+ New Item</Btn>)}
@@ -296,6 +298,7 @@ export function MenuPage() {
         }
       />
 
+      {m.canManage && <MenuAssistantNote canSetUp={can('settings.update')} />}
       {m.error && <ErrorMsg message={m.error} />}
 
       <div style={{ display: 'flex', gap: 0, marginBottom: 24, borderBottom: '2px solid var(--color-border)' }}>
