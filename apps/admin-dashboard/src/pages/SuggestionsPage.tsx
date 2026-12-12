@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Btn, Card } from '../components/SharedUI';
 import { decideSuggestions, fetchAiSuggestions, lookForSuggestions, type AiSuggestionKind, type AiSuggestionRow, type NoPhotoDish } from '../api/ai';
@@ -227,6 +227,9 @@ export default function SuggestionsPage() {
   const [ready, setReady] = useState(true);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  // The Menu page's button opens ?only=menu: the menu's own kinds, not inventory, labels and pictures too.
+  const [params, setParams] = useSearchParams();
+  const menuOnly = params.get('only') === 'menu';
 
   const load = useCallback(() => fetchAiSuggestions().then((r) => { setKinds(r.kinds); setReady(r.ready); setNoPhoto(r.no_photo ?? []); }).catch((e: Error) => setError(e.message)), []);
   useEffect(() => { void load(); }, [load]);
@@ -243,9 +246,15 @@ export default function SuggestionsPage() {
         {!ready && <p data-testid="sg-no-key" style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-text-secondary)' }}>No key yet, so it cannot look. Add one under <Link to="/integrations/keys">System → Integrations → API keys</Link>.</p>}
         {note && <p role="status" data-testid="sg-note" style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--color-success)' }}>{note}</p>}
       </Card>
+      {menuOnly && (
+        <p data-testid="sg-only-menu" style={{ margin: 0, fontSize: 13, color: 'var(--color-text-secondary)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          Showing the menu's suggestions only.
+          <Btn small variant="secondary" onClick={() => setParams({}, { replace: true })} data-testid="sg-show-all">Show everything</Btn>
+        </p>
+      )}
       {kinds.length === 0 && <Card><p style={{ margin: 0, color: 'var(--color-text-muted)' }}>Your account has no suggestions to decide.</p></Card>}
-      {kinds.map((k) => <KindCard key={k.key} kind={k} onChanged={(n) => { setNote(n); void load(); }} />)}
-      {noPhoto.length > 0 && (
+      {kinds.filter((k) => !menuOnly || k.key.startsWith('menu_')).map((k) => <KindCard key={k.key} kind={k} onChanged={(n) => { setNote(n); void load(); }} />)}
+      {!menuOnly && noPhoto.length > 0 && (
         <Card data-testid="sg-no-photo">
           <h3 style={{ margin: 0, fontSize: 16 }}>Dishes with no photo <span className="sg-count">{noPhoto.length}</span></h3>
           <p style={{ margin: '4px 0 8px', fontSize: 13, color: 'var(--color-text-secondary)' }}>The ones that sell most come first, so you know which to photograph next. A photo of your own food is always better than a made one.</p>

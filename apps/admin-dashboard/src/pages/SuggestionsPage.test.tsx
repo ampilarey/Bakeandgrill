@@ -131,4 +131,13 @@ describe('System → Integrations → Suggestions', () => {
     expect(screen.getAllByTestId('menu-plan')).toHaveLength(1);
     expect(screen.getByTestId('sg-kind-menu_section')).toContainElement(screen.getByTestId('menu-plan'));
   });
+
+  it('opened from the Menu page it shows the menu kinds only, until Show everything', async () => {
+    render(<MemoryRouter initialEntries={['/integrations/suggestions?only=menu']}><SuggestionsPage /></MemoryRouter>);
+    expect(await screen.findByText('Chicken Momo')).toBeInTheDocument();
+    expect(screen.queryByText('Butter (kg)')).toBeNull();
+    fireEvent.click(screen.getByTestId('sg-show-all'));
+    expect(await screen.findByText('Butter (kg)')).toBeInTheDocument();
+    expect(screen.queryByTestId('sg-only-menu')).toBeNull();
+  });
 });

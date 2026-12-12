@@ -2162,7 +2162,7 @@ System → Integrations → API keys. A new outside service's key goes on that t
 **The Menu page says the assistant is there** (owner, 2026-12-12: "why its not there in menu item page"; the suggestions
 live under System → Integrations and, with no key or a switch off, every assistant button is not drawn, so Menu showed
 nothing). `components/ai/MenuAssistantBar.tsx`, for someone with `menu.manage`: `MenuSuggestionsButton` in the page
-header (Suggestions with the `ai_menu` count from `useInbox`, opens `/integrations/suggestions`; shown while there is a
+header (Suggestions with the `ai_menu` count from `useInbox`, opens `/integrations/suggestions?only=menu`, which lists the `menu_` kinds alone with Show everything, owner 2026-12-12: "when i click it open and look everything"; shown while there is a
 key and the master switch is on) and `MenuAssistantNote`, one line under the header only when something is off (no key →
 Add a key, `/integrations/keys`; master, Draft Dhivehi or menu suggestions off → `/integrations/assistant`; without
 `settings.update`, "Ask the owner"), read from `useAiStatus()`. A domain page whose assistant tools live elsewhere links

@@ -20,7 +20,7 @@ export function MenuSuggestionsButton() {
   return (
     <Btn
       variant="secondary"
-      onClick={() => navigate('/integrations/suggestions')}
+      onClick={() => navigate('/integrations/suggestions?only=menu')}
       title="New sections, Dhivehi names, a better order and photos the assistant proposes, for you to approve"
       data-testid="menu-suggestions"
     >

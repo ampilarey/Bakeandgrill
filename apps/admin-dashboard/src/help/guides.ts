@@ -404,7 +404,8 @@ export const GUIDES: Guide[] = [
     title: 'Let the assistant help with the menu',
     steps: [
       'Open Menu and tap Suggestions at the top. The number beside it is how many wait for you.',
-      'Tap Look now on a card to have it go through the menu: new sections, a dish in the wrong section, a clearer order, Dhivehi names, duplicates and photos.',
+      'It opens on the menu\'s suggestions only. Show everything brings back inventory, labels and pictures.',
+      'Tap Look now on a card to have it go through the menu: new sections, a dish in the wrong section, a clearer order, Dhivehi names and duplicates.',
       'Tick what you want and tap Approve, or Turn down.',
       'In a dish or a category, tap Draft Dhivehi under a Dhivehi box to fill it from the English.',
     ],
